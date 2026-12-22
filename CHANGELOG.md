@@ -185,6 +185,8 @@ python astro_cheats.py god oxygen power nofall craft terrain gamespeed=2 jump=3 
 - 标题与窗口名：中文 `Astroneer 修改器 v2.7` / 英文 `Astroneer Trainer v2.7`。
 - 验证方式：`lang=en` 启动逐一截图 6 个标签页核对无漏翻、无溢出；打包后的 exe 以 `lang=en` 启动实测正常（同样的 exe，语言由配置决定）。
 - 新增 2 张英文界面截图（`docs/screenshot-en-1-cheats.png`、`docs/screenshot-en-4-tools.png`），随源码一起提交。
+- 仓库文档双语：新增英文版 [`README.en.md`](README.en.md)，与中文版 `README.md` 顶部互相提供语言切换链接（简体中文 | English）。
+- 全版本发布：GitHub Releases 补齐 v0.1 → v2.7 每一个版本（v1.0 / v2.0 / v2.2 / v2.3 / v2.4 / v2.5 / v2.6 / v2.7 附安装包 exe）。
 
 ---
 

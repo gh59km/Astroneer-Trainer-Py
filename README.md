@@ -1,5 +1,7 @@
 # Astroneer 修改器（Python · PyQt5 · 单文件 exe）
 
+**简体中文** | **[English](README.en.md)**
+
 一个自制的《异星探险家》(Astroneer) 单机修改器：不靠"搜屏幕数字"，而是直接读取 **Unreal Engine 4 运行时反射数据**（GNames / GWorld / 属性表）来改属性、调用游戏自己的 UFunction（刷物品、吸取、完成任务）。
 
 界面是 PyQt5 深蓝主题，6 个标签页，**中英双语（顶部下拉切换）**，一键打包成单文件 exe（`PyInstaller --onefile`），双击即用。
@@ -139,6 +141,7 @@ astro_spawn.py     刷物品：ProcessEvent 调用 UFunction 生成物品（Tick
 astro_radar.py     雷达 ESP 采样线程（只读）
 astro_reflect.py   UE4 反射解析底层（FName / UStruct 属性表遍历）
 astro_i18n.py      多语言模块（v2.7）：中→英词典 + t() 查表 + 语言保存 / 重启
+README.en.md       英文版 README（与中文版一键互切）
 astro_mem_tool.py  早期"按数值扫描"原型（留作参考，主程序不再依赖）
 astro_tool.py      命令行小工具（查看状态 / 设置研究字节）
 astro.ico          应用图标
