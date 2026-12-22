@@ -28,6 +28,7 @@ import time
 import astro_extra as ex
 import astro_mem_tool as am
 from astro_reflect import UE4, module_base
+from astro_i18n import t
 
 _DEFAULT_WS = None
 
@@ -295,7 +296,7 @@ def restore(ue, g, opt, ws=None):
         if any(opt.get(k) for k in ex.EXTRA_KEYS):
             ex.restore_extra(ue, g, opt, ws)
     except Exception as e:
-        print('还原时出错:', e)
+        print(t('还原时出错:'), e)
 
 
 def auto_pid():
@@ -304,7 +305,7 @@ def auto_pid():
                           "(Get-Process Astro-Win64-Shipping -ErrorAction SilentlyContinue | Select-Object -First 1).Id"],
                          capture_output=True, text=True).stdout.strip()
     if not out:
-        raise SystemExit('没找到 Astro-Win64-Shipping 进程')
+        raise SystemExit(t('没找到 Astro-Win64-Shipping 进程'))
     return int(out)
 
 
@@ -324,7 +325,7 @@ def parse_args(argv):
             try:
                 opt[k.lower()] = float(v)
             except ValueError:
-                print('看不懂的参数:', a)
+                print(t('看不懂的参数:'), a)
         else:
             opt[a.lower()] = True
     return opt
@@ -335,18 +336,18 @@ def main():
     ue = connect()
     g = Game(ue)
     if not g.refresh():
-        print('没进入存档，或找不到 World/Pawn'); return
-    print('已连接。启用：', ', '.join(k for k in opt) or '(无)')
+        print(t('没进入存档，或找不到 World/Pawn')); return
+    print(t('已连接。启用：'), ', '.join(k for k in opt) or t('(无)'))
     try:
         while True:
             g.refresh()
             apply_once(ue, g, opt)
             time.sleep(0.25)
     except KeyboardInterrupt:
-        print('\n停止，还原默认值…')
+        print(t('\n停止，还原默认值…'))
         g.refresh()
         restore(ue, g, opt)
-        print('完成')
+        print(t('完成'))
 
 
 if __name__ == '__main__':

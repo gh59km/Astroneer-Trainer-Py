@@ -37,6 +37,7 @@ import astro_cheats as ac
 import astro_extra as ex
 import astro_radar as rd
 import astro_spawn as sp
+from astro_i18n import t, LANG, is_en, save_lang, restart_app
 
 
 def _app_dir():
@@ -122,7 +123,7 @@ class CheatWorker(threading.Thread):
         self.bytes_val = None     # 锁定的研究字节数
         self.applied = {}         # 曾经生效过的项（退出时据此还原）
         self.prev_opt = {}        # 上一拍的选项（用于检测“取消勾选”并还原）
-        self.status = '正在查找游戏进程…'
+        self.status = t('正在查找游戏进程…')
         self.spawn_q = queue.Queue()
         self.spawn_reply = queue.Queue()
         self.req_q = queue.Queue()       # 快捷工具请求
@@ -338,16 +339,16 @@ class CheatWorker(threading.Thread):
             name, cls, count, packaged = item[0], item[1], item[2], item[3]
             near = bool(item[4]) if len(item) > 4 else False
             if not in_world or not self.g.ok:
-                self.spawn_reply.put((False, '%s：还没进入存档' % name))
+                self.spawn_reply.put((False, t('%s：还没进入存档') % name))
                 continue
             try:
                 ok, msg = self.spawner.spawn_by_classname(
                     self.g.pc, self.g.pawn, cls, packaged=packaged, count=count, near=near)
                 if near and ok:
-                    msg += '（脚边）'
+                    msg += t('（脚边）')
                 self.spawn_reply.put((ok, '%s：%s' % (name, msg)))
             except Exception as e:
-                self.spawn_reply.put((False, '%s：出错 %s' % (name, e)))
+                self.spawn_reply.put((False, t('%s：出错 %s') % (name, e)))
 
     def _drain_requests(self, in_world):
         while True:
@@ -357,89 +358,89 @@ class CheatWorker(threading.Thread):
                 break
             kind = req if isinstance(req, str) else req[0]
             if not in_world or not self.g.ok:
-                self.req_reply.put((False, '还没进入存档', None))
+                self.req_reply.put((False, t('还没进入存档'), None))
                 continue
             try:
                 if kind == 'topup':
                     n = ex.topup_all_items(self.ue, self.ws)
                     if n > 0:
-                        self.req_reply.put((True, '✔ 已补满 %d 个资源格' % n, None))
+                        self.req_reply.put((True, t('✔ 已补满 %d 个资源格') % n, None))
                     else:
-                        self.req_reply.put((False, '没有可补满的资源格（先往背包里放点资源）', None))
+                        self.req_reply.put((False, t('没有可补满的资源格（先往背包里放点资源）'), None))
                 elif kind == 'savepos':
                     pos = ex.get_pos(self.ue, self.g)
                     if pos:
                         self.saved_pos = pos
-                        self.req_reply.put((True, '✔ 已保存坐标 (%.0f, %.0f, %.0f)' % pos, None))
+                        self.req_reply.put((True, t('✔ 已保存坐标 (%.0f, %.0f, %.0f)') % pos, None))
                     else:
-                        self.req_reply.put((False, '读取坐标失败', None))
+                        self.req_reply.put((False, t('读取坐标失败'), None))
                 elif kind == 'getpos':
                     pos = ex.get_pos(self.ue, self.g)
                     if pos:
-                        self.req_reply.put((True, '✔ 已读取当前位置', pos))
+                        self.req_reply.put((True, t('✔ 已读取当前位置'), pos))
                     else:
-                        self.req_reply.put((False, '读取坐标失败', None))
+                        self.req_reply.put((False, t('读取坐标失败'), None))
                 elif kind == 'tp':
                     if self.saved_pos is None:
-                        self.req_reply.put((False, '还没保存坐标，先点“保存位置”', None))
+                        self.req_reply.put((False, t('还没保存坐标，先点“保存位置”'), None))
                     elif not ex.is_free(self.ue, self.g):
-                        self.req_reply.put((False, '你正坐在座椅/载具里，请先起身（按 E）再传送', None))
+                        self.req_reply.put((False, t('你正坐在座椅/载具里，请先起身（按 E）再传送'), None))
                     else:
                         cur = ex.get_pos(self.ue, self.g)
                         if cur:
                             self.prev_pos = cur
                         self.tp_pos = self.saved_pos
                         self.tp_ticks = 12
-                        self.req_reply.put((True, '✔ 正在传送回保存点…（可点“回到传送前”返回）', None))
+                        self.req_reply.put((True, t('✔ 正在传送回保存点…（可点“回到传送前”返回）'), None))
                 elif kind == 'tpback':
                     if self.prev_pos is None:
-                        self.req_reply.put((False, '还没有“传送前”记录：先传送一次（书签/保存点/自定义坐标）再来', None))
+                        self.req_reply.put((False, t('还没有“传送前”记录：先传送一次（书签/保存点/自定义坐标）再来'), None))
                     elif not ex.is_free(self.ue, self.g):
-                        self.req_reply.put((False, '你正坐在座椅/载具里，请先起身（按 E）再传送', None))
+                        self.req_reply.put((False, t('你正坐在座椅/载具里，请先起身（按 E）再传送'), None))
                     elif ex.set_pos(self.ue, self.g, self.prev_pos):
                         tgt = self.prev_pos
                         cur = ex.get_pos(self.ue, self.g)
                         if cur:
                             self.prev_pos = cur
-                        self.req_reply.put((True, '✔ 已回到传送前的位置 (%.0f, %.0f, %.0f)' % tgt, None))
+                        self.req_reply.put((True, t('✔ 已回到传送前的位置 (%.0f, %.0f, %.0f)') % tgt, None))
                     else:
-                        self.req_reply.put((False, '传送失败', None))
+                        self.req_reply.put((False, t('传送失败'), None))
                 elif kind == 'addbm':
                     pos = ex.get_pos(self.ue, self.g)
                     if pos:
                         nm = req[1] if len(req) > 1 and req[1] else ''
-                        self.req_reply.put((True, '✔ 已记录书签', ('bm', nm, pos[0], pos[1], pos[2])))
+                        self.req_reply.put((True, t('✔ 已记录书签'), ('bm', nm, pos[0], pos[1], pos[2])))
                     else:
-                        self.req_reply.put((False, '读取坐标失败', None))
+                        self.req_reply.put((False, t('读取坐标失败'), None))
                 elif kind == 'flyup':
                     if not ex.is_free(self.ue, self.g):
-                        self.req_reply.put((False, '你正坐在座椅/载具里，请先起身（按 E）再上升', None))
+                        self.req_reply.put((False, t('你正坐在座椅/载具里，请先起身（按 E）再上升'), None))
                     else:
                         cur = ex.get_pos(self.ue, self.g)
                         if cur:
                             self.prev_pos = cur
                         if ex.fly_up(self.ue, self.g, 3000.0):
-                            self.req_reply.put((True, '✔ 已向上飞 30 米', None))
+                            self.req_reply.put((True, t('✔ 已向上飞 30 米'), None))
                         else:
-                            self.req_reply.put((False, '上升失败', None))
+                            self.req_reply.put((False, t('上升失败'), None))
                 elif kind == 'setpos':
                     x, y, z = req[1], req[2], req[3]
                     cur = ex.get_pos(self.ue, self.g)
                     if ex.set_pos(self.ue, self.g, (x, y, z)):
                         if cur:
                             self.prev_pos = cur
-                        self.req_reply.put((True, '✔ 已传送到 (%.0f, %.0f, %.0f)（可点“回到传送前”返回）' % (x, y, z), None))
+                        self.req_reply.put((True, t('✔ 已传送到 (%.0f, %.0f, %.0f)（可点“回到传送前”返回）') % (x, y, z), None))
                     elif not ex.is_free(self.ue, self.g):
-                        self.req_reply.put((False, '你正坐在座椅/载具里，请先起身（按 E）再传送', None))
+                        self.req_reply.put((False, t('你正坐在座椅/载具里，请先起身（按 E）再传送'), None))
                     else:
-                        self.req_reply.put((False, '传送失败', None))
+                        self.req_reply.put((False, t('传送失败'), None))
                 elif kind == 'gohome':
                     if not ex.is_free(self.ue, self.g):
-                        self.req_reply.put((False, '你正坐在座椅/载具里，请先起身（按 E）再传送', None))
+                        self.req_reply.put((False, t('你正坐在座椅/载具里，请先起身（按 E）再传送'), None))
                     else:
                         res = ex.find_nearest_shelter(self.ue, self.g)
                         if not res:
-                            self.req_reply.put((False, '没找到已加载的庇护所（Shelter）', None))
+                            self.req_reply.put((False, t('没找到已加载的庇护所（Shelter）'), None))
                         else:
                             (sx, sy, sz), cn = res
                             cur = ex.get_pos(self.ue, self.g)
@@ -451,32 +452,32 @@ class CheatWorker(threading.Thread):
                                 self.tp_ticks = 4
                                 self._home_pending = (sx, sy, sz)
                                 self._start_fall_guard(12.0)                       # 落地保护，落地后自动还原
-                                self.req_reply.put((True, '✔ 已回到最近的庇护所（%s）旁的空地（自动落地，不掉血），可点「↩ 回到传送前」撤回' % cn, None))
+                                self.req_reply.put((True, t('✔ 已回到最近的庇护所（%s）旁的空地（自动落地，不掉血），可点「↩ 回到传送前」撤回') % cn, None))
                             else:
-                                self.req_reply.put((False, '传送失败', None))
+                                self.req_reply.put((False, t('传送失败'), None))
                 elif kind == 'vacuum':
                     r_m = float(req[1]) if len(req) > 1 else 30.0
                     mode = req[2] if len(req) > 2 else 'resource'
                     if not ex.is_free(self.ue, self.g):
-                        self.req_reply.put((False, '你正坐在座椅/载具里：先起身（按 E / F）再吸取，不然东西会塞进载具里', None))
+                        self.req_reply.put((False, t('你正坐在座椅/载具里：先起身（按 E / F）再吸取，不然东西会塞进载具里'), None))
                     else:
                         n, bad = ex.vacuum_resources(self.ue, self.g, r_m, spawner=self.spawner, mode=mode)
-                        what = {'resource': '资源矿', 'research': '研究物', 'corpse': '尸体/遗失背包', 'all': '目标'}.get(mode, '资源矿')
+                        what = {'resource': t('资源矿'), 'research': t('研究物'), 'corpse': t('尸体/遗失背包'), 'all': t('目标')}.get(mode, t('资源矿'))
                         if n > 0:
-                            tail = '（%d 个没搬动）' % bad if bad else ''
-                            self.req_reply.put((True, '✔ 已把 %d 个%s搬到脚前%s，走近按 E 捡起' % (n, what, tail), None))
+                            tail = t('（%d 个没搬动）') % bad if bad else ''
+                            self.req_reply.put((True, t('✔ 已把 %d 个%s搬到脚前%s，走近按 E 捡起') % (n, what, tail), None))
                         else:
-                            self.req_reply.put((False, '半径 %.0f 米内没有可吸取的%s' % (r_m, what), None))
+                            self.req_reply.put((False, t('半径 %.0f 米内没有可吸取的%s') % (r_m, what), None))
                 elif kind == 'missions':
                     n, msg = ex.complete_missions(self.ue, self.g, self.spawner)
                     self.req_reply.put((n > 0, msg, None))
                 elif kind == 'bag_status':
                     st = ex.backpack_status(self.ue, self.g, self.spawner)
                     if not st:
-                        self.req_reply.put((False, '读取背包失败（请先进入存档）', None))
+                        self.req_reply.put((False, t('读取背包失败（请先进入存档）'), None))
                     else:
                         extra_txt = ('（%s）' % '、'.join(st[2])) if st[2] else ''
-                        self.req_reply.put((True, '背包资源格：已用 %d / %d %s' % (st[0], st[1], extra_txt), None))
+                        self.req_reply.put((True, t('背包资源格：已用 %d / %d %s') % (st[0], st[1], extra_txt), None))
                 elif kind == 'bag_clear':
                     mode = req[1] if len(req) > 1 else 'drop'
                     n, msg = ex.clear_backpack(self.ue, self.g, self.spawner, mode)
@@ -484,16 +485,16 @@ class CheatWorker(threading.Thread):
                 elif kind == 'mission_status':
                     st = ex.missions_status(self.ue, self.g)
                     if st is None:
-                        self.req_reply.put((False, '读取任务状态失败（请先进入存档）', None))
+                        self.req_reply.put((False, t('读取任务状态失败（请先进入存档）'), None))
                     else:
                         ids = ex.missions_active_ids(self.ue, self.g, limit=8)
-                        self.req_reply.put((True, '当前活跃任务 %d 个 / 已完成 %d 个%s' % (
-                            st[0], st[1], ('（如：%s）' % '、'.join(ids)) if ids else ''), None))
+                        self.req_reply.put((True, t('当前活跃任务 %d 个 / 已完成 %d 个%s') % (
+                            st[0], st[1], (t('（如：%s）') % '、'.join(ids)) if ids else ''), None))
                 elif kind == 'soil':
                     ok2, msg2 = ex.soil_fill(self.ue, self.g)
                     self.req_reply.put((ok2, msg2, None))
             except Exception as e:
-                self.req_reply.put((False, '出错 %s' % e, None))
+                self.req_reply.put((False, t('出错 %s') % e, None))
 
     def run(self):
         while not self.stop_flag:
@@ -504,20 +505,20 @@ class CheatWorker(threading.Thread):
                 if self.ue is None:
                     pid = find_game_pid()
                     if not pid:
-                        self.status = '未找到游戏进程：请先打开游戏并进入存档'
+                        self.status = t('未找到游戏进程：请先打开游戏并进入存档')
                         time.sleep(1.0)
                         continue
                     try:
                         self._try_connect(pid)
-                        self.status = '已连接（PID %d），等待进入存档…' % pid
+                        self.status = t('已连接（PID %d），等待进入存档…') % pid
                     except Exception as e:
-                        self.status = '连接失败：%s（请确认以管理员身份运行）' % e
+                        self.status = t('连接失败：%s（请确认以管理员身份运行）') % e
                         time.sleep(2.0)
                         continue
 
                 if not pid_alive(self.pid):
                     self._disconnect()
-                    self.status = '游戏已退出，等待重新启动…'
+                    self.status = t('游戏已退出，等待重新启动…')
                     time.sleep(1.0)
                     continue
 
@@ -527,7 +528,7 @@ class CheatWorker(threading.Thread):
                     ok = False
 
                 if not ok:
-                    self.status = '已连接（PID %d）—— 请在游戏里进入存档…' % self.pid
+                    self.status = t('已连接（PID %d）—— 请在游戏里进入存档…') % self.pid
                     self._drain_spawns(False)
                     self._drain_requests(False)
                     time.sleep(0.4)
@@ -586,13 +587,13 @@ class CheatWorker(threading.Thread):
                     self._update_hud()
                 except Exception:
                     pass
-                self.status = '已连接（PID %d）· 已进入存档' % self.pid
+                self.status = t('已连接（PID %d）· 已进入存档') % self.pid
                 self._drain_spawns(True)
                 self._drain_requests(True)
                 # 性能：有激活项时 0.25s 一拍，闲置时放宽到 0.4s；自由飞行时上面刚睡过 0.24s，这里只补 0.06s
                 time.sleep(0.06 if opt.get('flight') else (0.25 if opt else 0.4))
             except Exception:
-                self.status = '运行出错：' + traceback.format_exc().splitlines()[-1]
+                self.status = t('运行出错：') + traceback.format_exc().splitlines()[-1]
                 time.sleep(0.5)
 
         # ---- 退出前还原 ----
@@ -674,7 +675,7 @@ def main():
                                  QGridLayout, QGroupBox, QCheckBox, QLabel,
                                  QPushButton, QSlider, QComboBox, QSpinBox,
                                  QLineEdit, QMessageBox, QTabWidget, QListWidget,
-                                 QKeySequenceEdit)
+                                 QKeySequenceEdit, QSizePolicy)
 
     app = QApplication(sys.argv)
     app.setStyle('Fusion')
@@ -686,6 +687,30 @@ def main():
     except Exception:
         pass
 
+    class I18nComboBox(QComboBox):
+        """下拉框：显示翻译后的文字，但 currentText() 仍返回中文原文（供内部逻辑当 key 用）。"""
+
+        def addItem(self, text, userData=None):
+            data = text if userData is None else userData
+            super().addItem(t(text), data)
+
+        def addItems(self, texts):
+            for _x in texts:
+                self.addItem(_x)
+
+        def setCurrentText(self, text):
+            i = self.findData(text)
+            if i >= 0:
+                self.setCurrentIndex(i)
+            else:
+                super().setCurrentText(t(text))
+
+        def currentText(self):
+            d = self.itemData(self.currentIndex())
+            if isinstance(d, str) and d:
+                return d
+            return super().currentText()
+
     worker = CheatWorker()
     worker.start()
     radar = rd.RadarWorker(worker)
@@ -693,8 +718,8 @@ def main():
 
     win = QWidget()
     win.setObjectName('root')
-    win.setWindowTitle('Astroneer 修改器 v2.6')
-    win.setFixedWidth(860)
+    win.setWindowTitle(t('Astroneer 修改器 v2.7'))
+    win.setFixedWidth(860 if LANG == 'zh' else 920)
     win.setStyleSheet(QSS)
     lay = QVBoxLayout(win)
     lay.setContentsMargins(16, 12, 16, 12)
@@ -703,22 +728,43 @@ def main():
     # ---------- 顶部状态 ----------
     top = QHBoxLayout()
     top.setSpacing(8)
-    title_lbl = QLabel('✦ ASTRONEER 修改器')
+    title_lbl = QLabel(t('✦ ASTRONEER 修改器'))
     title_lbl.setObjectName('title')
     top.addWidget(title_lbl)
-    ver_lbl = QLabel('v2.6')
+    ver_lbl = QLabel('v2.7')
     ver_lbl.setObjectName('badge')
     top.addWidget(ver_lbl)
     top.addSpacing(8)
     status_lbl = QLabel(worker.status)
     status_lbl.setObjectName('status')
+    # 英文状态串更长：让它自己裁切，别把左边标题挤掉
+    status_lbl.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+    status_lbl.setMinimumWidth(70)
     top.addWidget(status_lbl, 1)
-    top_cb = QCheckBox('窗口置顶')
+    top_cb = QCheckBox(t('窗口置顶'))
     top.addWidget(top_cb)
-    btn_re = QPushButton('重新连接')
+    btn_re = QPushButton(t('重新连接'))
     btn_re.setObjectName('gray')
     btn_re.clicked.connect(lambda: setattr(worker, 'reconnect_req', True))
     top.addWidget(btn_re)
+
+    # 界面语言（v2.7）：中 / 英 切换，写进 astro_config.json 并重启生效
+    lang_box = QComboBox()
+    lang_box.addItem('中文', 'zh')
+    lang_box.addItem('English', 'en')
+    lang_box.setCurrentIndex(0 if LANG == 'zh' else 1)
+    lang_box.setFixedWidth(96)
+    lang_box.setToolTip(t('界面语言（Language）'))
+    top.addWidget(lang_box)
+
+    def on_lang_changed(*_):
+        want = lang_box.currentData()
+        if want == LANG:
+            return
+        save_lang(want)
+        restart_app()
+
+    lang_box.currentIndexChanged.connect(on_lang_changed)
     lay.addLayout(top)
 
     tabs = QTabWidget()
@@ -730,26 +776,26 @@ def main():
     v1.setContentsMargins(10, 10, 10, 10)
     v1.setSpacing(4)
 
-    gb_sw = QGroupBox('作弊开关（勾选立刻生效，取消自动还原）')
+    gb_sw = QGroupBox(t('作弊开关（勾选立刻生效，取消自动还原）'))
     gl = QGridLayout(gb_sw)
     gl.setContentsMargins(12, 14, 12, 8)
     gl.setHorizontalSpacing(24)
     gl.setVerticalSpacing(5)
     sw_vars = {}
     switches = [
-        ('god', '无敌（无限生命）'),
-        ('oxygen', '无限氧气'),
-        ('power', '无限能量（电池/变形枪/滑板）'),
-        ('nofall', '无摔落伤害'),
-        ('craft', '免费+秒造物品（背包打印机）'),
-        ('worldprint', '全部打印机免费+秒造（基地机器）'),
-        ('jetpack', '无限燃料（喷气背包/推进器/载具）'),
-        ('hardness', '无视地形硬度（硬土随便挖）'),
-        ('day', '永久白天（锁太阳）'),
-        ('storm', '关闭风暴'),
-        ('autofill', '自动回氧/回电（低于35%补满）'),
-        ('unlock', '解锁全部图纸（研究目录）'),
-        ('flight', '自由飞行（WASD 朝镜头方向全向飞 · 空格升 / Ctrl降 · 松开悬停）'),
+        ('god', t('无敌（无限生命）')),
+        ('oxygen', t('无限氧气')),
+        ('power', t('无限能量（电池/变形枪/滑板）')),
+        ('nofall', t('无摔落伤害')),
+        ('craft', t('免费+秒造物品（背包打印机）')),
+        ('worldprint', t('全部打印机免费+秒造（基地机器）')),
+        ('jetpack', t('无限燃料（喷气背包/推进器/载具）')),
+        ('hardness', t('无视地形硬度（硬土随便挖）')),
+        ('day', t('永久白天（锁太阳）')),
+        ('storm', t('关闭风暴')),
+        ('autofill', t('自动回氧/回电（低于35%补满）')),
+        ('unlock', t('解锁全部图纸（研究目录）')),
+        ('flight', t('自由飞行（WASD 朝镜头方向全向飞 · 空格升 / Ctrl降 · 松开悬停）')),
     ]
     for i, (key, text) in enumerate(switches):
         cb = QCheckBox(text)
@@ -757,23 +803,23 @@ def main():
         gl.addWidget(cb, i // 2, i % 2)
     v1.addWidget(gb_sw)
 
-    gb_sl = QGroupBox('数值调节（先勾“启用”，再拖滑块）')
+    gb_sl = QGroupBox(t('数值调节（先勾“启用”，再拖滑块）'))
     gl = QGridLayout(gb_sl)
     gl.setContentsMargins(12, 14, 12, 8)
     gl.setHorizontalSpacing(8)
     gl.setVerticalSpacing(4)
     left_specs = [
-        ('jump', '超级跳 倍率', 10, 200, 10, 30, 1),
-        ('speed', '超级速度 倍率', 10, 200, 10, 30, 1),
-        ('gravity', '低重力 倍率', 5, 2000, 100, 50, 2),
-        ('gamespeed', '游戏速度 倍率', 2, 200, 10, 20, 1),
-        ('light', '灯光强度 倍率', 25, 2000, 100, 200, 2),
+        ('jump', t('超级跳 倍率'), 10, 200, 10, 30, 1),
+        ('speed', t('超级速度 倍率'), 10, 200, 10, 30, 1),
+        ('gravity', t('低重力 倍率'), 5, 2000, 100, 50, 2),
+        ('gamespeed', t('游戏速度 倍率'), 2, 200, 10, 20, 1),
+        ('light', t('灯光强度 倍率'), 25, 2000, 100, 200, 2),
     ]
     right_specs = [
-        ('terrain', '挖掘强度 倍率', 10, 200, 10, 30, 1),
-        ('brush', '笔刷大小 倍率', 5, 200, 10, 20, 1),
-        ('range', '作用范围 倍率', 10, 200, 10, 20, 1),
-        ('oxygenuse', '氧气消耗 倍率', 5, 100, 100, 50, 2),
+        ('terrain', t('挖掘强度 倍率'), 10, 200, 10, 30, 1),
+        ('brush', t('笔刷大小 倍率'), 5, 200, 10, 20, 1),
+        ('range', t('作用范围 倍率'), 10, 200, 10, 20, 1),
+        ('oxygenuse', t('氧气消耗 倍率'), 5, 100, 100, 50, 2),
     ]
     slider_widgets = {}
 
@@ -788,7 +834,7 @@ def main():
         vl = QLabel(('%.*f' % (nd, default / div)))
         vl.setFixedWidth(44)
         gl.addWidget(vl, row, col0 + 2)
-        en = QCheckBox('启用')
+        en = QCheckBox(t('启用'))
         gl.addWidget(en, row, col0 + 3)
         slider_widgets[key] = (en, sl, vl, div, nd)
 
@@ -799,19 +845,19 @@ def main():
     gl.setColumnMinimumWidth(4, 86)
     v1.addWidget(gb_sl)
 
-    gb_b = QGroupBox('研究字节')
+    gb_b = QGroupBox(t('研究字节'))
     hb = QHBoxLayout(gb_b)
     hb.setContentsMargins(12, 14, 12, 8)
-    byte_en = QCheckBox('锁定研究字节为：')
+    byte_en = QCheckBox(t('锁定研究字节为：'))
     byte_val = QLineEdit('999999')
     byte_val.setFixedWidth(130)
     hb.addWidget(byte_en)
     hb.addWidget(byte_val)
-    hb.addWidget(QLabel('（低于此数会自动补满）'))
+    hb.addWidget(QLabel(t('（低于此数会自动补满）')))
     hb.addStretch(1)
     v1.addWidget(gb_b)
     v1.addStretch(1)
-    tabs.addTab(tab1, '作弊')
+    tabs.addTab(tab1, t('作弊'))
 
     # ============================================================ Tab 强化（v2.3）
     tabB = QWidget()
@@ -819,12 +865,12 @@ def main():
     vB.setContentsMargins(10, 10, 10, 10)
     vB.setSpacing(8)
 
-    gb_mach = QGroupBox('生产 / 研究加速')
+    gb_mach = QGroupBox(t('生产 / 研究加速'))
     vm = QGridLayout(gb_mach)
     vm.setContentsMargins(12, 14, 12, 10)
     vm.setHorizontalSpacing(10)
     vm.setVerticalSpacing(6)
-    cb_machine = QCheckBox('生产机器免电 + 秒完成（熔炉 / 化学实验室 / 大气冷凝器 / 土壤离心机 / 研究仓）')
+    cb_machine = QCheckBox(t('生产机器免电 + 秒完成（熔炉 / 化学实验室 / 大气冷凝器 / 土壤离心机 / 研究仓）'))
     vm.addWidget(cb_machine, 0, 0, 1, 4)
     boost_sl = {}     # key -> (启用cb, 滑块, 数值label, div, nd)
 
@@ -838,19 +884,19 @@ def main():
         vl = QLabel('%d×' % default)
         vl.setFixedWidth(50)
         vm.addWidget(vl, row, 2)
-        en = QCheckBox('启用')
+        en = QCheckBox(t('启用'))
         vm.addWidget(en, row, 3)
         boost_sl[key] = (en, sl, vl, 1, 0)
 
-    add_boost_slider(1, 'research_rate', '研究速度倍率', 10)
+    add_boost_slider(1, 'research_rate', t('研究速度倍率'), 10)
     vB.addWidget(gb_mach)
 
-    gb_pow = QGroupBox('电力强化')
+    gb_pow = QGroupBox(t('电力强化'))
     vpw = QGridLayout(gb_pow)
     vpw.setContentsMargins(12, 14, 12, 10)
     vpw.setHorizontalSpacing(10)
     vpw.setVerticalSpacing(6)
-    vpw.addWidget(QLabel('太阳光强度倍率'), 0, 0)
+    vpw.addWidget(QLabel(t('太阳光强度倍率')), 0, 0)
     sl_solar = QSlider(Qt.Horizontal)
     sl_solar.setRange(1, 20)
     sl_solar.setValue(5)
@@ -859,21 +905,21 @@ def main():
     vl_solar = QLabel('5×')
     vl_solar.setFixedWidth(50)
     vpw.addWidget(vl_solar, 0, 2)
-    en_solar = QCheckBox('启用')
+    en_solar = QCheckBox(t('启用'))
     vpw.addWidget(en_solar, 0, 3)
     boost_sl['solar_mult'] = (en_solar, sl_solar, vl_solar, 1, 0)
-    cb_wind = QCheckBox('风力强制最大（风力机满功率运转，发电输出 ×20）')
+    cb_wind = QCheckBox(t('风力强制最大（风力机满功率运转，发电输出 ×20）'))
     vpw.addWidget(cb_wind, 1, 0, 1, 4)
     vB.addWidget(gb_pow)
 
-    gb_jet = QGroupBox('创造模式 / 喷气背包')
+    gb_jet = QGroupBox(t('创造模式 / 喷气背包'))
     vjt = QGridLayout(gb_jet)
     vjt.setContentsMargins(12, 14, 12, 10)
     vjt.setHorizontalSpacing(10)
     vjt.setVerticalSpacing(6)
-    cb_creative = QCheckBox('创造模式总开关（免费氧气/燃料、无敌、无限背包电、全部物品已解锁、无视危险）')
+    cb_creative = QCheckBox(t('创造模式总开关（免费氧气/燃料、无敌、无限背包电、全部物品已解锁、无视危险）'))
     vjt.addWidget(cb_creative, 0, 0, 1, 4)
-    vjt.addWidget(QLabel('喷气背包推力倍率'), 1, 0)
+    vjt.addWidget(QLabel(t('喷气背包推力倍率')), 1, 0)
     sl_jet = QSlider(Qt.Horizontal)
     sl_jet.setRange(1, 20)
     sl_jet.setValue(3)
@@ -882,10 +928,10 @@ def main():
     vl_jet = QLabel('3×')
     vl_jet.setFixedWidth(50)
     vjt.addWidget(vl_jet, 1, 2)
-    en_jet = QCheckBox('启用')
+    en_jet = QCheckBox(t('启用'))
     vjt.addWidget(en_jet, 1, 3)
     boost_sl['jet_thrust'] = (en_jet, sl_jet, vl_jet, 1, 0)
-    vjt.addWidget(QLabel('载具速度倍率（探测车 / 穿梭机 / 挂车）'), 2, 0)
+    vjt.addWidget(QLabel(t('载具速度倍率（探测车 / 穿梭机 / 挂车）')), 2, 0)
     sl_veh = QSlider(Qt.Horizontal)
     sl_veh.setRange(1, 20)
     sl_veh.setValue(3)
@@ -894,45 +940,45 @@ def main():
     vl_veh = QLabel('3×')
     vl_veh.setFixedWidth(50)
     vjt.addWidget(vl_veh, 2, 2)
-    en_veh = QCheckBox('启用')
+    en_veh = QCheckBox(t('启用'))
     vjt.addWidget(en_veh, 2, 3)
     boost_sl['veh_speed'] = (en_veh, sl_veh, vl_veh, 1, 0)
     vB.addWidget(gb_jet)
 
-    tipB = QLabel('说明：① 机器秒完成 = 熔炉/化学实验室 不耗电 + 生产时间 0.02 秒；大气冷凝器 产气速度 ×500；'
+    tipB = QLabel(t('说明：① 机器秒完成 = 熔炉/化学实验室 不耗电 + 生产时间 0.02 秒；大气冷凝器 产气速度 ×500；'
                   '土壤离心机 消耗/出料时间 0.02 秒；研究仓 研究速度 ×50。\n'
                   '② 太阳光强度倍率直接放大太阳能板输出功率（实测 ×20 时 4 → 80）；风力强制最大把风力机输出固定为 ×20。\n'
                   '③ 喷气背包推力倍率同时放大喷气背包 / 跳跃推进器的推力与速度上限（最高 ×20）。\n'
                   '④ 载具速度倍率把探测车 / 穿梭机 / 挂车 的 MaxSpeed（默认 2400）×倍率（最高 ×20）。\n'
                   '⑤ 创造模式总开关会同时打开：创造模式、全目录解锁、免费氧气、免费燃料、无视危险、无敌、无限背包电力；'
-                  '取消勾选会逐一还原成原来的值。')
+                  '取消勾选会逐一还原成原来的值。'))
     tipB.setWordWrap(True)
     tipB.setObjectName('hint')
     vB.addWidget(tipB)
     vB.addStretch(1)
-    tabs.addTab(tabB, '强化')
+    tabs.addTab(tabB, t('强化'))
 
     # ============================================================ Tab 2 刷物品
     tab2 = QWidget()
     v2 = QVBoxLayout(tab2)
     v2.setContentsMargins(10, 10, 10, 10)
     v2.setSpacing(8)
-    gb_sp = QGroupBox('刷物品（直接生成在角色面前）')
+    gb_sp = QGroupBox(t('刷物品（直接生成在角色面前）'))
     vs = QVBoxLayout(gb_sp)
     vs.setContentsMargins(12, 14, 12, 8)
     vs.setSpacing(8)
 
     r1 = QHBoxLayout()
-    r1.addWidget(QLabel('分类：'))
-    cat_box = QComboBox()
+    r1.addWidget(QLabel(t('分类：')))
+    cat_box = I18nComboBox()
     cat_box.addItems(['全部'] + list(sp.CATALOG.keys()))
     cat_box.setFixedWidth(150)
     r1.addWidget(cat_box)
-    r1.addWidget(QLabel('物品：'))
-    item_box = QComboBox()
+    r1.addWidget(QLabel(t('物品：')))
+    item_box = I18nComboBox()
     item_box.setFixedWidth(230)
     r1.addWidget(item_box)
-    btn_fav = QPushButton('☆ 收藏')
+    btn_fav = QPushButton(t('☆ 收藏'))
     btn_fav.setObjectName('gray')
     btn_fav.setFixedWidth(92)
     r1.addWidget(btn_fav)
@@ -969,14 +1015,14 @@ def main():
     favs = [n for n in favs if n in item_map]
 
     r0 = QHBoxLayout()
-    r0.addWidget(QLabel('收藏夹：'))
-    fav_box = QComboBox()
+    r0.addWidget(QLabel(t('收藏夹：')))
+    fav_box = I18nComboBox()
     fav_box.setFixedWidth(230)
     r0.addWidget(fav_box)
-    btn_fav_gen = QPushButton('生成收藏')
+    btn_fav_gen = QPushButton(t('生成收藏'))
     btn_fav_gen.setObjectName('gray')
     r0.addWidget(btn_fav_gen)
-    btn_fav_del = QPushButton('移除收藏')
+    btn_fav_del = QPushButton(t('移除收藏'))
     btn_fav_del.setObjectName('gray')
     r0.addWidget(btn_fav_del)
     r0.addStretch(1)
@@ -994,7 +1040,7 @@ def main():
 
     def sync_fav_btn():
         cur = item_box.currentText()
-        btn_fav.setText('★ 已收藏' if cur in favs else '☆ 收藏')
+        btn_fav.setText(t('★ 已收藏') if cur in favs else t('☆ 收藏'))
 
     def toggle_fav():
         cur = item_box.currentText()
@@ -1002,10 +1048,10 @@ def main():
             return
         if cur in favs:
             favs.remove(cur)
-            spawn_res_lbl.setText('已取消收藏「%s」' % cur)
+            spawn_res_lbl.setText(t('已取消收藏「%s」') % cur)
         else:
             favs.append(cur)
-            spawn_res_lbl.setText('★ 已收藏「%s」（保存在收藏夹下拉里）' % cur)
+            spawn_res_lbl.setText(t('★ 已收藏「%s」（保存在收藏夹下拉里）') % cur)
         _save_json(CFG_FAV, favs)
         refresh_favs()
 
@@ -1027,7 +1073,7 @@ def main():
         nm = fav_box.currentText()
         if nm in item_map:
             worker.spawn_q.put((nm, item_map[nm], int(cnt_spin.value()), bool(pkg_cb.isChecked()), bool(cb_near.isChecked())))
-            spawn_res_lbl.setText('正在生成「%s」…' % nm)
+            spawn_res_lbl.setText(t('正在生成「%s」…') % nm)
 
     btn_fav_gen.clicked.connect(fav_gen)
 
@@ -1037,24 +1083,24 @@ def main():
             favs.remove(nm)
             _save_json(CFG_FAV, favs)
             refresh_favs()
-            spawn_res_lbl.setText('已移除收藏「%s」' % nm)
+            spawn_res_lbl.setText(t('已移除收藏「%s」') % nm)
 
     btn_fav_del.clicked.connect(fav_del)
     refresh_favs()
 
     r2 = QHBoxLayout()
-    r2.addWidget(QLabel('数量：'))
+    r2.addWidget(QLabel(t('数量：')))
     cnt_spin = QSpinBox()
     cnt_spin.setRange(1, 50)
     cnt_spin.setValue(1)
     cnt_spin.setFixedWidth(60)
     r2.addWidget(cnt_spin)
-    pkg_cb = QCheckBox('打包成箱')
+    pkg_cb = QCheckBox(t('打包成箱'))
     r2.addWidget(pkg_cb)
-    cb_near = QCheckBox('生成在脚边（按 E 直接捡进背包/载具）')
+    cb_near = QCheckBox(t('生成在脚边（按 E 直接捡进背包/载具）'))
     r2.addWidget(cb_near)
     r2.addSpacing(10)
-    btn_spawn = QPushButton('★ 生成物品')
+    btn_spawn = QPushButton(t('★ 生成物品'))
     r2.addWidget(btn_spawn)
     r2.addStretch(1)
     vs.addLayout(r2)
@@ -1064,10 +1110,10 @@ def main():
     vs.addWidget(spawn_res_lbl)
 
     r3 = QHBoxLayout()
-    r3.addWidget(QLabel('快捷生成：'))
+    r3.addWidget(QLabel(t('快捷生成：')))
     quick_btns = []
-    for qname, qcls in [('系绳', 'TetherBundle_C'), ('制氧机', 'Oxygenator_T1_C'),
-                        ('肼燃料', 'Fuel_C'), ('化合物', 'Compound_C')]:
+    for qname, qcls in [(t('系绳'), 'TetherBundle_C'), (t('制氧机'), 'Oxygenator_T1_C'),
+                        (t('肼燃料'), 'Fuel_C'), (t('化合物'), 'Compound_C')]:
         b = QPushButton(qname)
         b.setObjectName('gray')
         r3.addWidget(b)
@@ -1076,9 +1122,9 @@ def main():
     vs.addLayout(r3)
 
     r4 = QHBoxLayout()
-    r4.addWidget(QLabel('载具快捷：'))
-    for qname, qcls in [('拖拉机', 'RoverT2_C'), ('大型探测车', 'Rover_XL_C'),
-                        ('大型穿梭机', 'Shuttle_Large_C'), ('悬浮滑板', 'Hoverboard_IT_C')]:
+    r4.addWidget(QLabel(t('载具快捷：')))
+    for qname, qcls in [(t('拖拉机'), 'RoverT2_C'), (t('大型探测车'), 'Rover_XL_C'),
+                        (t('大型穿梭机'), 'Shuttle_Large_C'), (t('悬浮滑板'), 'Hoverboard_IT_C')]:
         b = QPushButton(qname)
         b.setObjectName('gray')
         r4.addWidget(b)
@@ -1087,7 +1133,7 @@ def main():
     vs.addLayout(r4)
     v2.addWidget(gb_sp)
     v2.addStretch(1)
-    tabs.addTab(tab2, '刷物品')
+    tabs.addTab(tab2, t('刷物品'))
 
     # ============================================================ Tab 3 工具
     tab3 = QWidget()
@@ -1095,16 +1141,16 @@ def main():
     v3.setContentsMargins(10, 10, 10, 10)
     v3.setSpacing(8)
 
-    gb_pos = QGroupBox('传送 / 保存点')
+    gb_pos = QGroupBox(t('传送 / 保存点'))
     hp = QHBoxLayout(gb_pos)
     hp.setContentsMargins(12, 14, 12, 10)
     hp.setSpacing(8)
-    btn_savepos = QPushButton('保存位置')
+    btn_savepos = QPushButton(t('保存位置'))
     btn_savepos.setObjectName('gray')
-    btn_tp = QPushButton('传送回去')
-    btn_flyup = QPushButton('向上飞 30 米')
-    btn_gohome = QPushButton('🏠 回基地')
-    btn_tpback = QPushButton('↩ 回到传送前')
+    btn_tp = QPushButton(t('传送回去'))
+    btn_flyup = QPushButton(t('向上飞 30 米'))
+    btn_gohome = QPushButton(t('🏠 回基地'))
+    btn_tpback = QPushButton(t('↩ 回到传送前'))
     btn_tpback.setObjectName('gray')
     hp.addWidget(btn_savepos)
     hp.addWidget(btn_tp)
@@ -1115,7 +1161,7 @@ def main():
     v3.addWidget(gb_pos)
 
     # ---------- 多坐标书签（v2.3） ----------
-    gb_bm = QGroupBox('多坐标书签（可存多个地点，双击书签直接传送）')
+    gb_bm = QGroupBox(t('多坐标书签（可存多个地点，双击书签直接传送）'))
     vb = QVBoxLayout(gb_bm)
     vb.setContentsMargins(12, 14, 12, 8)
     vb.setSpacing(6)
@@ -1124,12 +1170,12 @@ def main():
     vb.addWidget(bm_list)
     hbm = QHBoxLayout()
     bm_name = QLineEdit()
-    bm_name.setPlaceholderText('书签名称（留空自动编号）')
+    bm_name.setPlaceholderText(t('书签名称（留空自动编号）'))
     bm_name.setFixedWidth(190)
     hbm.addWidget(bm_name)
-    btn_bm_add = QPushButton('＋ 记录当前位置')
-    btn_bm_tp = QPushButton('➜ 传送到所选')
-    btn_bm_del = QPushButton('✕ 删除所选')
+    btn_bm_add = QPushButton(t('＋ 记录当前位置'))
+    btn_bm_tp = QPushButton(t('➜ 传送到所选'))
+    btn_bm_del = QPushButton(t('✕ 删除所选'))
     btn_bm_del.setObjectName('gray')
     hbm.addWidget(btn_bm_add)
     hbm.addWidget(btn_bm_tp)
@@ -1146,7 +1192,7 @@ def main():
         bm_list.clear()
         for i, b in enumerate(bms):
             try:
-                bm_list.addItem('%d. %s   (%.0f, %.0f, %.0f)' % (i + 1, b.get('name', '书签'),
+                bm_list.addItem('%d. %s   (%.0f, %.0f, %.0f)' % (i + 1, b.get('name', t('书签')),
                                                                float(b['x']), float(b['y']), float(b['z'])))
             except Exception:
                 pass
@@ -1156,15 +1202,15 @@ def main():
     def bm_tp_selected(*_):
         i = bm_list.currentRow()
         if i < 0 or i >= len(bms):
-            tool_lbl.setText('✘ 请先在列表里选中一个书签')
+            tool_lbl.setText(t('✘ 请先在列表里选中一个书签'))
             return
         b = bms[i]
         worker.req_q.put(('setpos', float(b['x']), float(b['y']), float(b['z'])))
-        tool_lbl.setText('传送中…')
+        tool_lbl.setText(t('传送中…'))
 
     bm_list.itemDoubleClicked.connect(bm_tp_selected)
     btn_bm_tp.clicked.connect(bm_tp_selected)
-    btn_bm_add.clicked.connect(lambda: (worker.req_q.put(('addbm', bm_name.text().strip())), tool_lbl.setText('记录坐标中…')))
+    btn_bm_add.clicked.connect(lambda: (worker.req_q.put(('addbm', bm_name.text().strip())), tool_lbl.setText(t('记录坐标中…'))))
 
     def bm_del_selected():
         i = bm_list.currentRow()
@@ -1172,11 +1218,11 @@ def main():
             nm = bms.pop(i).get('name', '')
             _save_json(CFG_BM, bms)
             refresh_bm()
-            tool_lbl.setText('已删除书签「%s」' % nm)
+            tool_lbl.setText(t('已删除书签「%s」') % nm)
 
     btn_bm_del.clicked.connect(bm_del_selected)
 
-    gb_xyz = QGroupBox('自定义坐标传送（单位：厘米，1 米 = 100）')
+    gb_xyz = QGroupBox(t('自定义坐标传送（单位：厘米，1 米 = 100）'))
     hx = QHBoxLayout(gb_xyz)
     hx.setContentsMargins(12, 14, 12, 8)
     ed_x = QLineEdit(); ed_x.setFixedWidth(105)
@@ -1187,33 +1233,33 @@ def main():
     hx.addWidget(QLabel('X')); hx.addWidget(ed_x)
     hx.addWidget(QLabel('Y')); hx.addWidget(ed_y)
     hx.addWidget(QLabel('Z')); hx.addWidget(ed_z)
-    btn_getpos = QPushButton('读取当前')
+    btn_getpos = QPushButton(t('读取当前'))
     btn_getpos.setObjectName('gray')
-    btn_goto = QPushButton('传送过去')
+    btn_goto = QPushButton(t('传送过去'))
     hx.addWidget(btn_getpos)
     hx.addWidget(btn_goto)
     hx.addStretch(1)
     v3.addWidget(gb_xyz)
 
-    gb_res = QGroupBox('资源 / 存档备份 / 状态 HUD')
+    gb_res = QGroupBox(t('资源 / 存档备份 / 状态 HUD'))
     vr3 = QVBoxLayout(gb_res)
     vr3.setContentsMargins(12, 14, 12, 10)
     vr3.setSpacing(8)
     hr = QHBoxLayout()
     hr.setSpacing(8)
-    btn_topup = QPushButton('一键补满资源')
+    btn_topup = QPushButton(t('一键补满资源'))
     btn_topup.setObjectName('gray')
-    btn_vacuum = QPushButton('🧲 吸取附近')
+    btn_vacuum = QPushButton(t('🧲 吸取附近'))
     vac_radius = QSpinBox()
     vac_radius.setRange(5, 200)
     vac_radius.setValue(30)
     vac_radius.setFixedWidth(78)
-    vac_radius.setSuffix(' 米')
+    vac_radius.setSuffix(t(' 米'))
     vac_mode = QComboBox()
-    for _vn, _vk in (('资源矿', 'resource'), ('研究物', 'research'), ('尸体/背包', 'corpse'), ('全部', 'all')):
+    for _vn, _vk in ((t('资源矿'), 'resource'), (t('研究物'), 'research'), (t('尸体/背包'), 'corpse'), (t('全部'), 'all')):
         vac_mode.addItem(_vn, _vk)
     vac_mode.setFixedWidth(104)
-    btn_soil = QPushButton('土壤拉满')
+    btn_soil = QPushButton(t('土壤拉满'))
     btn_soil.setObjectName('gray')
     hr.addWidget(btn_topup)
     hr.addWidget(btn_vacuum)
@@ -1224,10 +1270,10 @@ def main():
     vr3.addLayout(hr)
     hr2 = QHBoxLayout()
     hr2.setSpacing(8)
-    btn_backup = QPushButton('💾 一键备份当前存档到桌面')
+    btn_backup = QPushButton(t('💾 一键备份当前存档到桌面'))
     btn_backup.setObjectName('gray')
-    cb_autobak = QCheckBox('存档变化时自动备份到桌面')
-    cb_hud = QCheckBox('显示状态 HUD（坐标 / 高度 / 速度 / 氧气 / 电量 / 生命）')
+    cb_autobak = QCheckBox(t('存档变化时自动备份到桌面'))
+    cb_hud = QCheckBox(t('显示状态 HUD（坐标 / 高度 / 速度 / 氧气 / 电量 / 生命）'))
     hr2.addWidget(btn_backup)
     hr2.addWidget(cb_autobak)
     hr2.addSpacing(6)
@@ -1236,16 +1282,16 @@ def main():
     vr3.addLayout(hr2)
     v3.addWidget(gb_res)
 
-    gb_mis = QGroupBox('任务 / 背包（v2.6 新增）')
+    gb_mis = QGroupBox(t('任务 / 背包（v2.6 新增）'))
     vmis = QVBoxLayout(gb_mis)
     vmis.setContentsMargins(12, 14, 12, 8)
     vmis.setSpacing(6)
     hmi = QHBoxLayout()
     hmi.setSpacing(8)
-    btn_mission_st = QPushButton('查看任务状态')
+    btn_mission_st = QPushButton(t('查看任务状态'))
     btn_mission_st.setObjectName('gray')
-    btn_missions = QPushButton('🏁 一键完成全部任务')
-    mis_lbl = QLabel('把当前所有活跃任务按正常流程完成（发奖励 / 解锁后续任务）')
+    btn_missions = QPushButton(t('🏁 一键完成全部任务'))
+    mis_lbl = QLabel(t('把当前所有活跃任务按正常流程完成（发奖励 / 解锁后续任务）'))
     mis_lbl.setObjectName('hint')
     hmi.addWidget(btn_mission_st)
     hmi.addWidget(btn_missions)
@@ -1253,10 +1299,10 @@ def main():
     vmis.addLayout(hmi)
     hbg = QHBoxLayout()
     hbg.setSpacing(8)
-    btn_bag_st = QPushButton('查看背包')
+    btn_bag_st = QPushButton(t('查看背包'))
     btn_bag_st.setObjectName('gray')
-    btn_bag_drop = QPushButton('🎒 清空背包（丢到脚边）')
-    btn_bag_wipe = QPushButton('清空背包（直接销毁）')
+    btn_bag_drop = QPushButton(t('🎒 清空背包（丢到脚边）'))
+    btn_bag_wipe = QPushButton(t('清空背包（直接销毁）'))
     btn_bag_wipe.setObjectName('gray')
     hbg.addWidget(btn_bag_st)
     hbg.addWidget(btn_bag_drop)
@@ -1270,18 +1316,18 @@ def main():
     tool_lbl.setWordWrap(True)
     v3.addWidget(tool_lbl)
 
-    tip3 = QLabel('· 回基地 = 传到最近庇护所旁边的室外空地并自动落地（v2.6 修复：不再钻进建筑）；坐在座位/载具里先按 E 起身。\n'
+    tip3 = QLabel(t('· 回基地 = 传到最近庇护所旁边的室外空地并自动落地（v2.6 修复：不再钻进建筑）；坐在座位/载具里先按 E 起身。\n'
                   '· 吸取附近 = 把半径内散落的 资源矿 / 研究物 / 尸体·背包 / 全部（v2.6 新增下拉筛选）搬到脚前，走近按 E 捡起。\n'
                   '· 任务 / 背包（v2.6）= 一键完成全部活跃任务（游戏自带流程）；清空背包资源格（丢到脚边 / 直接销毁）。\n'
                   '· 自由飞行（v2.6 全向）= W/S 沿镜头方向前进后退、A/D 平移、空格升 / Ctrl 降、松开悬停；速度 = 800 ×「超级速度」倍率；'
                   '关掉飞行会自动落地保护，落地后自动还原。\n'
                   '· 土壤拉满 = 把变形枪土壤储量填到上限。热键在「设置」里自定义；传送后都可点「↩ 回到传送前」撤回。\n'
-                  '· 「一键备份当前存档到桌面」只新建不覆盖；勾「自动备份」后存档一保存就会自动复制一份。')
+                  '· 「一键备份当前存档到桌面」只新建不覆盖；勾「自动备份」后存档一保存就会自动复制一份。'))
     tip3.setWordWrap(True)
     tip3.setObjectName('hint')
     v3.addWidget(tip3)
     v3.addStretch(1)
-    tabs.addTab(tab3, '工具')
+    tabs.addTab(tab3, t('工具'))
 
     # ============================================================ Tab 4 雷达
     tab4 = QWidget()
@@ -1289,34 +1335,34 @@ def main():
     v4.setContentsMargins(10, 10, 10, 10)
     v4.setSpacing(10)
 
-    gb_rd = QGroupBox('雷达 ESP（全屏透明叠加层）')
+    gb_rd = QGroupBox(t('雷达 ESP（全屏透明叠加层）'))
     vr = QVBoxLayout(gb_rd)
     vr.setContentsMargins(12, 14, 12, 8)
     vr.setSpacing(8)
-    cb_radar = QCheckBox('开启雷达（在游戏画面上叠加显示物品位置）')
+    cb_radar = QCheckBox(t('开启雷达（在游戏画面上叠加显示物品位置）'))
     cb_radar.setStyleSheet('font-weight:bold; color:#93c5fd;')
     vr.addWidget(cb_radar)
     rowc = QHBoxLayout()
-    cb_res = QCheckBox('资源矿（绿）')
-    cb_research = QCheckBox('研究物（青）')
-    cb_corpse = QCheckBox('尸体 / 背包（橙）')
+    cb_res = QCheckBox(t('资源矿（绿）'))
+    cb_research = QCheckBox(t('研究物（青）'))
+    cb_corpse = QCheckBox(t('尸体 / 背包（橙）'))
     for c in (cb_res, cb_research, cb_corpse):
         c.setChecked(True)
         rowc.addWidget(c)
     rowc.addStretch(1)
     vr.addLayout(rowc)
     rowc2 = QHBoxLayout()
-    cb_vehicle = QCheckBox('载具（粉）')
-    cb_station = QCheckBox('研究仓（黄）')
-    cb_beacon = QCheckBox('信标（红）')
+    cb_vehicle = QCheckBox(t('载具（粉）'))
+    cb_station = QCheckBox(t('研究仓（黄）'))
+    cb_beacon = QCheckBox(t('信标（红）'))
     for c in (cb_vehicle, cb_station, cb_beacon):
         c.setChecked(True)
         rowc2.addWidget(c)
     rowc2.addStretch(1)
     vr.addLayout(rowc2)
     rowf = QHBoxLayout()
-    cb_resfilter = QCheckBox('只找指定资源：')
-    resfilter_box = QComboBox()
+    cb_resfilter = QCheckBox(t('只找指定资源：'))
+    resfilter_box = I18nComboBox()
     resfilter_box.addItems([n.strip() for n, _ in sp.CATALOG['资源 / 精炼物']])
     resfilter_box.setFixedWidth(190)
     resfilter_box.setEnabled(False)
@@ -1325,50 +1371,50 @@ def main():
     rowf.addStretch(1)
     vr.addLayout(rowf)
     rowd = QHBoxLayout()
-    rowd.addWidget(QLabel('最远显示距离：'))
+    rowd.addWidget(QLabel(t('最远显示距离：')))
     dist_spin = QSpinBox()
     dist_spin.setRange(50, 5000)
     dist_spin.setValue(1500)
     dist_spin.setSingleStep(100)
     dist_spin.setFixedWidth(80)
     rowd.addWidget(dist_spin)
-    rowd.addWidget(QLabel('米'))
+    rowd.addWidget(QLabel(t('米')))
     rowd.addStretch(1)
     vr.addLayout(rowd)
     v4.addWidget(gb_rd)
 
-    gb_tgt = QGroupBox('雷达目标（开启雷达后实时刷新，双击直接传送过去）')
+    gb_tgt = QGroupBox(t('雷达目标（开启雷达后实时刷新，双击直接传送过去）'))
     vt = QVBoxLayout(gb_tgt)
     vt.setContentsMargins(12, 14, 12, 10)
     vt.setSpacing(6)
     radar_list = QListWidget()
     radar_list.setFixedHeight(150)
-    radar_list.addItem('（开启雷达后这里会显示最近的目标）')
+    radar_list.addItem(t('（开启雷达后这里会显示最近的目标）'))
     vt.addWidget(radar_list)
     ht = QHBoxLayout()
     ht.setSpacing(8)
-    btn_tgt_tp = QPushButton('➜ 传送到所选目标')
+    btn_tgt_tp = QPushButton(t('➜ 传送到所选目标'))
     ht.addWidget(btn_tgt_tp)
     ht.addStretch(1)
     vt.addLayout(ht)
     v4.addWidget(gb_tgt)
 
-    tip4 = QLabel('说明：开启后屏幕会叠加半透明指引线 + 圆点 + 名称 + 距离（资源用真实名称，如 石墨 / 石英）；屏幕右侧还有「最近目标」侧栏列表（最近 12 个，按距离排序）。\n'
+    tip4 = QLabel(t('说明：开启后屏幕会叠加半透明指引线 + 圆点 + 名称 + 距离（资源用真实名称，如 石墨 / 石英）；屏幕右侧还有「最近目标」侧栏列表（最近 12 个，按距离排序）。\n'
                   '屏幕内物品直接连线到准星；屏幕外/身后的物品在屏幕边缘用彩色圆点 + 小箭头提示方向（每个方向只显示最近的一个）。\n'
                   '类别：资源矿(绿) / 研究物(青) / 尸体·背包(橙) / 载具(粉) / 研究仓(黄) / 信标(红)。勾「只找指定资源」后，资源类只显示所选的那种（其它类别照常）。\n'
-                  '上方列表和画面里的目标对应，双击其中一行（或选中后点按钮）就能直接传送过去；默认显示 1500 米内最近 60 个目标，关闭雷达即隐藏叠加层并停止采样。')
+                  '上方列表和画面里的目标对应，双击其中一行（或选中后点按钮）就能直接传送过去；默认显示 1500 米内最近 60 个目标，关闭雷达即隐藏叠加层并停止采样。'))
     tip4.setWordWrap(True)
     tip4.setObjectName('hint')
     v4.addWidget(tip4)
     v4.addStretch(1)
-    tabs.addTab(tab4, '雷达')
+    tabs.addTab(tab4, t('雷达'))
 
     # ============================================================ Tab 5 设置（v2.4）
     HK_ACTIONS = [
-        ('god', '切换 无敌'), ('oxygen', '切换 无限氧气'), ('power', '切换 无限能量'),
-        ('craft', '切换 背包免费秒造'), ('worldprint', '切换 全部打印机'), ('jetpack', '切换 无限燃料'),
-        ('savepos', '保存位置'), ('tp', '传送回保存点'), ('flyup', '向上飞 30 米'),
-        ('gohome', '一键回基地'), ('vacuum', '吸取附近资源'), ('togglewin', '显示/隐藏本窗口'),
+        ('god', t('切换 无敌')), ('oxygen', t('切换 无限氧气')), ('power', t('切换 无限能量')),
+        ('craft', t('切换 背包免费秒造')), ('worldprint', t('切换 全部打印机')), ('jetpack', t('切换 无限燃料')),
+        ('savepos', t('保存位置')), ('tp', t('传送回保存点')), ('flyup', t('向上飞 30 米')),
+        ('gohome', t('一键回基地')), ('vacuum', t('吸取附近资源')), ('togglewin', t('显示/隐藏本窗口')),
     ]
     HK_DEFAULT = {'god': 'Alt+1', 'oxygen': 'Alt+2', 'power': 'Alt+3', 'craft': 'Alt+4',
                   'worldprint': 'Alt+5', 'jetpack': 'Alt+6', 'savepos': 'Alt+7', 'tp': 'Alt+8',
@@ -1387,7 +1433,7 @@ def main():
     v5.setContentsMargins(10, 10, 10, 10)
     v5.setSpacing(8)
 
-    gb_hk = QGroupBox('自定义热键（点输入框后按下新的组合键；清空 = 不注册）')
+    gb_hk = QGroupBox(t('自定义热键（点输入框后按下新的组合键；清空 = 不注册）'))
     vhk = QVBoxLayout(gb_hk)
     vhk.setContentsMargins(12, 14, 12, 10)
     vhk.setSpacing(6)
@@ -1406,8 +1452,8 @@ def main():
     vhk.addLayout(kh_grid)
     hhk = QHBoxLayout()
     hhk.setSpacing(8)
-    btn_hk_apply = QPushButton('✓ 应用热键')
-    btn_hk_def = QPushButton('恢复默认热键')
+    btn_hk_apply = QPushButton(t('✓ 应用热键'))
+    btn_hk_def = QPushButton(t('恢复默认热键'))
     btn_hk_def.setObjectName('gray')
     hhk.addWidget(btn_hk_apply)
     hhk.addWidget(btn_hk_def)
@@ -1415,29 +1461,29 @@ def main():
     vhk.addLayout(hhk)
     v5.addWidget(gb_hk)
 
-    gb_cfg = QGroupBox('其它')
+    gb_cfg = QGroupBox(t('其它'))
     vc = QVBoxLayout(gb_cfg)
     vc.setContentsMargins(12, 14, 12, 10)
     vc.setSpacing(6)
-    cb_remember = QCheckBox('记住上次的勾选 / 滑块 / 热键 / 自动备份开关（保存到同目录 astro_config.json，下次打开自动恢复）')
+    cb_remember = QCheckBox(t('记住上次的勾选 / 滑块 / 热键 / 自动备份开关（保存到同目录 astro_config.json，下次打开自动恢复）'))
     cb_remember.setChecked(True)
     vc.addWidget(cb_remember)
-    tip5 = QLabel('提示：热键是全局的（游戏在前台也能按）；如果某个组合键被其它软件占用会注册失败，换一个即可。')
+    tip5 = QLabel(t('提示：热键是全局的（游戏在前台也能按）；如果某个组合键被其它软件占用会注册失败，换一个即可。'))
     tip5.setWordWrap(True)
     tip5.setObjectName('hint')
     vc.addWidget(tip5)
     v5.addWidget(gb_cfg)
     v5.addStretch(1)
-    tabs.addTab(tab5, '设置')
+    tabs.addTab(tab5, t('设置'))
 
     # ---------- 底部 ----------
     bot = QHBoxLayout()
     bot.setSpacing(8)
-    btn_preset = QPushButton('⚡ 一键轻松预设')
+    btn_preset = QPushButton(t('⚡ 一键轻松预设'))
     btn_preset.setObjectName('hero')
-    btn_restore = QPushButton('全部还原（关闭所有修改）')
+    btn_restore = QPushButton(t('全部还原（关闭所有修改）'))
     btn_restore.setObjectName('gray')
-    btn_quit = QPushButton('退出')
+    btn_quit = QPushButton(t('退出'))
     btn_quit.setObjectName('gray')
     bot.addWidget(btn_preset)
     bot.addWidget(btn_restore)
@@ -1531,57 +1577,57 @@ def main():
         byte_en.setChecked(False)
         byte_en.blockSignals(False)
         sync_opt()
-        tool_lbl.setText('✔ 已应用「轻松预设」：无敌/无限氧/无限电/无摔伤/背包免费秒造/全打印机/无限燃料/无视硬度/关风暴/自动回填/解锁图纸 '
-                         '+ 超级跳3× / 移速2× / 灯光2× / 挖掘2× / 范围2× + 机器秒完成 / 研究10× / 太阳能5× / 风力最大 / 喷气推力3×')
+        tool_lbl.setText(t('✔ 已应用「轻松预设」：无敌/无限氧/无限电/无摔伤/背包免费秒造/全打印机/无限燃料/无视硬度/关风暴/自动回填/解锁图纸 '
+                         '+ 超级跳3× / 移速2× / 灯光2× / 挖掘2× / 范围2× + 机器秒完成 / 研究10× / 太阳能5× / 风力最大 / 喷气推力3×'))
 
     btn_preset.clicked.connect(apply_preset)
 
     def do_spawn():
         name = item_box.currentText()
         if name not in item_map:
-            QMessageBox.information(win, '提示', '请先在下拉框里选择一个物品')
+            QMessageBox.information(win, t('提示'), t('请先在下拉框里选择一个物品'))
             return
         worker.spawn_q.put((name, item_map[name], int(cnt_spin.value()), bool(pkg_cb.isChecked()), bool(cb_near.isChecked())))
-        spawn_res_lbl.setText('正在生成「%s」…' % name)
+        spawn_res_lbl.setText(t('正在生成「%s」…') % name)
 
     btn_spawn.clicked.connect(do_spawn)
 
     def do_quick(qname, qcls):
         worker.spawn_q.put((qname, qcls, 1, False, False))
-        spawn_res_lbl.setText('正在生成「%s」…' % qname)
+        spawn_res_lbl.setText(t('正在生成「%s」…') % qname)
 
     for b, qname, qcls in quick_btns:
         b.clicked.connect(lambda _=False, n=qname, c=qcls: do_quick(n, c))
 
-    btn_savepos.clicked.connect(lambda: (worker.req_q.put('savepos'), tool_lbl.setText('读取坐标中…')))
-    btn_tp.clicked.connect(lambda: (worker.req_q.put('tp'), tool_lbl.setText('传送中…')))
-    btn_flyup.clicked.connect(lambda: (worker.req_q.put('flyup'), tool_lbl.setText('上升中…')))
-    btn_tpback.clicked.connect(lambda: (worker.req_q.put('tpback'), tool_lbl.setText('传送中…')))
-    btn_topup.clicked.connect(lambda: (worker.req_q.put('topup'), tool_lbl.setText('补满中…')))
-    btn_getpos.clicked.connect(lambda: (worker.req_q.put('getpos'), tool_lbl.setText('读取坐标中…')))
-    btn_gohome.clicked.connect(lambda: (worker.req_q.put('gohome'), tool_lbl.setText('正在找最近的庇护所…')))
+    btn_savepos.clicked.connect(lambda: (worker.req_q.put('savepos'), tool_lbl.setText(t('读取坐标中…'))))
+    btn_tp.clicked.connect(lambda: (worker.req_q.put('tp'), tool_lbl.setText(t('传送中…'))))
+    btn_flyup.clicked.connect(lambda: (worker.req_q.put('flyup'), tool_lbl.setText(t('上升中…'))))
+    btn_tpback.clicked.connect(lambda: (worker.req_q.put('tpback'), tool_lbl.setText(t('传送中…'))))
+    btn_topup.clicked.connect(lambda: (worker.req_q.put('topup'), tool_lbl.setText(t('补满中…'))))
+    btn_getpos.clicked.connect(lambda: (worker.req_q.put('getpos'), tool_lbl.setText(t('读取坐标中…'))))
+    btn_gohome.clicked.connect(lambda: (worker.req_q.put('gohome'), tool_lbl.setText(t('正在找最近的庇护所…'))))
     btn_vacuum.clicked.connect(lambda: (worker.req_q.put(('vacuum', float(vac_radius.value()), vac_mode.currentData())),
-                                        tool_lbl.setText('正在吸取附近（%s）…' % vac_mode.currentText())))
-    btn_mission_st.clicked.connect(lambda: (worker.req_q.put('mission_status'), tool_lbl.setText('正在读取任务状态…')))
-    btn_missions.clicked.connect(lambda: (worker.req_q.put('missions'), tool_lbl.setText('正在逐个完成任务…（任务多时需要十几秒，请稍等）')))
-    btn_bag_st.clicked.connect(lambda: (worker.req_q.put('bag_status'), tool_lbl.setText('正在读取背包…')))
-    btn_bag_drop.clicked.connect(lambda: (worker.req_q.put(('bag_clear', 'drop')), tool_lbl.setText('正在清空背包（丢到脚边）…')))
+                                        tool_lbl.setText(t('正在吸取附近（%s）…') % vac_mode.currentText())))
+    btn_mission_st.clicked.connect(lambda: (worker.req_q.put('mission_status'), tool_lbl.setText(t('正在读取任务状态…'))))
+    btn_missions.clicked.connect(lambda: (worker.req_q.put('missions'), tool_lbl.setText(t('正在逐个完成任务…（任务多时需要十几秒，请稍等）'))))
+    btn_bag_st.clicked.connect(lambda: (worker.req_q.put('bag_status'), tool_lbl.setText(t('正在读取背包…'))))
+    btn_bag_drop.clicked.connect(lambda: (worker.req_q.put(('bag_clear', 'drop')), tool_lbl.setText(t('正在清空背包（丢到脚边）…'))))
 
     def _bag_wipe():
-        r = QMessageBox.question(win, '确认销毁', '直接销毁背包里的物品（不可恢复）？\n只想清出来可以点「丢到脚边」。',
+        r = QMessageBox.question(win, t('确认销毁'), t('直接销毁背包里的物品（不可恢复）？\n只想清出来可以点「丢到脚边」。'),
                                  QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if r == QMessageBox.Yes:
             worker.req_q.put(('bag_clear', 'wipe'))
-            tool_lbl.setText('正在销毁背包物品…')
+            tool_lbl.setText(t('正在销毁背包物品…'))
     btn_bag_wipe.clicked.connect(_bag_wipe)
-    btn_soil.clicked.connect(lambda: (worker.req_q.put('soil'), tool_lbl.setText('正在拉满土壤…')))
+    btn_soil.clicked.connect(lambda: (worker.req_q.put('soil'), tool_lbl.setText(t('正在拉满土壤…'))))
 
     def do_backup(silent=False):
         """一键备份当前存档（整个 SaveGames 目录）到桌面新文件夹；不覆盖、不触碰任何已有备份。"""
         src = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Astro', 'Saved', 'SaveGames')
         if not os.path.isdir(src):
             if not silent:
-                tool_lbl.setText('✘ 没找到存档目录：' + src)
+                tool_lbl.setText(t('✘ 没找到存档目录：') + src)
             return
         desktop = os.path.join(os.environ.get('USERPROFILE', ''), 'Desktop')
         if not os.path.isdir(desktop):
@@ -1592,13 +1638,13 @@ def main():
             except Exception:
                 pass
         if not os.path.isdir(desktop):
-            tool_lbl.setText('✘ 找不到桌面目录')
+            tool_lbl.setText(t('✘ 找不到桌面目录'))
             return
         stamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-        dst = os.path.join(desktop, 'Astroneer_存档备份_' + stamp)
+        dst = os.path.join(desktop, t('Astroneer_存档备份_') + stamp)
         k = 2
         while os.path.exists(dst):
-            dst = os.path.join(desktop, 'Astroneer_存档备份_%s_%d' % (stamp, k))
+            dst = os.path.join(desktop, t('Astroneer_存档备份_%s_%d') % (stamp, k))
             k += 1
         n = 0
         size = 0
@@ -1616,13 +1662,13 @@ def main():
                         size += os.path.getsize(os.path.join(r0, fn))
                     except Exception:
                         nfail += 1
-            msg = ('✔ [自动备份] ' if silent else '✔ ') + '已备份到桌面「%s」（%d 个文件，%.1f MB）' % (os.path.basename(dst), n, size / 1048576.0)
+            msg = (t('✔ [自动备份] ') if silent else '✔ ') + t('已备份到桌面「%s」（%d 个文件，%.1f MB）') % (os.path.basename(dst), n, size / 1048576.0)
             if nfail:
-                msg += '，%d 个文件被占用未复制' % nfail
-            msg += '；旧备份未改动'
+                msg += t('，%d 个文件被占用未复制') % nfail
+            msg += t('；旧备份未改动')
             tool_lbl.setText(msg)
         except Exception as e:
-            tool_lbl.setText('✘ 备份失败：%s' % e)
+            tool_lbl.setText(t('✘ 备份失败：%s') % e)
 
     btn_backup.clicked.connect(lambda: do_backup(False))
 
@@ -1630,10 +1676,10 @@ def main():
         try:
             x = float(ed_x.text().strip()); y = float(ed_y.text().strip()); z = float(ed_z.text().strip())
         except Exception:
-            tool_lbl.setText('✘ 坐标没填对：X / Y / Z 都要填数字（可先点“读取当前”自动填入）')
+            tool_lbl.setText(t('✘ 坐标没填对：X / Y / Z 都要填数字（可先点“读取当前”自动填入）'))
             return
         worker.req_q.put(('setpos', x, y, z))
-        tool_lbl.setText('传送中…')
+        tool_lbl.setText(t('传送中…'))
 
     btn_goto.clicked.connect(do_goto)
 
@@ -1655,7 +1701,7 @@ def main():
         byte_en.blockSignals(True); byte_en.setChecked(False); byte_en.blockSignals(False)
         sync_opt()
         worker.restore_req = True
-        tool_lbl.setText('✔ 已关闭并还原所有修改')
+        tool_lbl.setText(t('✔ 已关闭并还原所有修改'))
 
     btn_restore.clicked.connect(on_restore)
 
@@ -1665,7 +1711,7 @@ def main():
         except Exception:
             pass
         btn_quit.setEnabled(False)
-        btn_quit.setText('正在还原…')
+        btn_quit.setText(t('正在还原…'))
         QApplication.processEvents()
         radar.enabled = False
         worker.stop_flag = True
@@ -1708,7 +1754,7 @@ def main():
             p.setFont(self._font_b)
             if fr is None:
                 p.setPen(QColor(255, 210, 120, 230))
-                p.drawText(26, 38, '雷达 ESP：等待进入存档 / 采样中…')
+                p.drawText(26, 38, t('雷达 ESP：等待进入存档 / 采样中…'))
                 p.end()
                 return
             items = fr.get('items') or []
@@ -1747,6 +1793,7 @@ def main():
             fm = p.fontMetrics()
 
             def draw_label(sx, sy, label, dist, cat, anchor_dx=9, anchor_dy=-10):
+                label = t(label)
                 col = rd.CAT_COLOR.get(cat, (255, 255, 255))
                 txt = '%s %dm' % (label, round(dist))
                 tw = fm.width(txt) + 10
@@ -1793,12 +1840,12 @@ def main():
 
             p.setFont(self._font_b)
             p.setPen(QColor(160, 215, 255, 235))
-            hdr = '雷达 ESP  ≤%dm   屏幕内 %d / 边缘 %d · 资源 %d / 研究 %d / 尸体 %d / 载具 %d / 研究仓 %d / 信标 %d' % (
+            hdr = t('雷达 ESP  ≤%dm   屏幕内 %d / 边缘 %d · 资源 %d / 研究 %d / 尸体 %d / 载具 %d / 研究仓 %d / 信标 %d') % (
                 int(radar.max_dist), min(len(onscreen), 32), min(len(edges), 20),
                 cnt.get('res', 0), cnt.get('research', 0), cnt.get('corpse', 0),
                 cnt.get('vehicle', 0), cnt.get('station', 0), cnt.get('beacon', 0))
             if getattr(radar, 'res_filter', ''):
-                hdr += '  · 只找：%s' % radar.res_filter
+                hdr += t('  · 只找：%s') % t(radar.res_filter)
             p.drawText(22, 34, hdr)
 
             # 3) 右侧「最近目标」侧栏列表（最近 12 个，按距离排序）
@@ -1815,11 +1862,12 @@ def main():
                 p.drawRoundedRect(QRectF(sx0, sy0, 252, bh), 6, 6)
                 p.setPen(QColor(160, 215, 255, 240))
                 p.setFont(self._font_b)
-                p.drawText(QPointF(sx0 + 10, sy0 + row_h), '最近目标（共 %d 个）' % len(items))
+                p.drawText(QPointF(sx0 + 10, sy0 + row_h), t('最近目标（共 %d 个）') % len(items))
                 p.setFont(self._font)
                 yy = sy0 + row_h + 6
                 for i2, it in enumerate(rows):
                     dist2, _x, _y, _z, label2, cat2 = it
+                    label2 = t(label2)
                     col = rd.CAT_COLOR.get(cat2, (255, 255, 255))
                     p.setPen(QColor(col[0], col[1], col[2], 245))
                     nm = label2 if len(label2) <= 12 else label2[:12] + '…'
@@ -1872,11 +1920,11 @@ def main():
         radar_list.blockSignals(True)
         radar_list.clear()
         if not rows:
-            radar_list.addItem('（开启雷达后这里会显示最近的目标）')
+            radar_list.addItem(t('（开启雷达后这里会显示最近的目标）'))
         for i4, it in enumerate(rows):
             dist, x, y, z, label, cat = it
             radar_tgts.append((x, y, z))
-            radar_list.addItem('%2d. %-12s %5dm' % (i4 + 1, label, round(dist)))
+            radar_list.addItem('%2d. %-12s %5dm' % (i4 + 1, t(label), round(dist)))
         if 0 <= cur < radar_list.count():
             radar_list.setCurrentRow(cur)
         radar_list.blockSignals(False)
@@ -1884,11 +1932,11 @@ def main():
     def radar_tp_selected(*_):
         i4 = radar_list.currentRow()
         if i4 < 0 or i4 >= len(radar_tgts):
-            tool_lbl.setText('✘ 请先在列表里选中一个目标（先开启雷达）')
+            tool_lbl.setText(t('✘ 请先在列表里选中一个目标（先开启雷达）'))
             return
         x, y, z = radar_tgts[i4]
         worker.req_q.put(('setpos', float(x), float(y), float(z + 25.0)))
-        tool_lbl.setText('传送中…')
+        tool_lbl.setText(t('传送中…'))
 
     radar_list.itemDoubleClicked.connect(radar_tp_selected)
     btn_tgt_tp.clicked.connect(radar_tp_selected)
@@ -1933,7 +1981,7 @@ def main():
             p.drawRoundedRect(QRectF(0, 0, w, h), 8, 8)
             p.setFont(self._font_b)
             p.setPen(QColor(160, 215, 255, 240))
-            p.drawText(QPointF(12, 22), '状态 HUD')
+            p.drawText(QPointF(12, 22), t('状态 HUD'))
             p.setFont(self._font)
             fm = p.fontMetrics()
             lh = fm.height() + 5
@@ -1941,48 +1989,48 @@ def main():
             pos = hud.get('pos')
             if pos:
                 p.setPen(QColor(230, 235, 245, 245))
-                p.drawText(QPointF(12, y), '坐标  X %.0f  Y %.0f  Z %.0f' % (pos[0], pos[1], pos[2]))
+                p.drawText(QPointF(12, y), t('坐标  X %.0f  Y %.0f  Z %.0f') % (pos[0], pos[1], pos[2]))
             else:
                 p.setPen(QColor(160, 170, 185, 220))
-                p.drawText(QPointF(12, y), '坐标  ——（等待进入存档）')
+                p.drawText(QPointF(12, y), t('坐标  ——（等待进入存档）'))
             y += lh
             if pos:
                 spd = hud.get('spd', -1.0)
-                alt_txt = '%.1f 米' % (pos[2] / 100.0)
-                spd_txt = ('%.1f 米/秒' % spd) if (spd is not None and spd >= 0) else '——'
+                alt_txt = t('%.1f 米') % (pos[2] / 100.0)
+                spd_txt = (t('%.1f 米/秒') % spd) if (spd is not None and spd >= 0) else '——'
                 p.setPen(QColor(160, 215, 255, 235))
-                p.drawText(QPointF(12, y), '高度  %s    速度  %s' % (alt_txt, spd_txt))
+                p.drawText(QPointF(12, y), t('高度  %s    速度  %s') % (alt_txt, spd_txt))
             else:
                 p.setPen(QColor(160, 170, 185, 220))
-                p.drawText(QPointF(12, y), '高度  ——    速度  ——')
+                p.drawText(QPointF(12, y), t('高度  ——    速度  ——'))
             y += lh
             ox = hud.get('ox')
             if ox is not None and ox >= 0:
                 col = (120, 235, 150) if ox >= 0.35 else (255, 110, 110)
                 p.setPen(QColor(*col, 245))
-                p.drawText(QPointF(12, y), '氧气  %s  %d%%' % (self._bar(ox), round(ox * 100)))
+                p.drawText(QPointF(12, y), t('氧气  %s  %d%%') % (self._bar(ox), round(ox * 100)))
             else:
                 p.setPen(QColor(160, 170, 185, 220))
-                p.drawText(QPointF(12, y), '氧气  ——')
+                p.drawText(QPointF(12, y), t('氧气  ——'))
             y += lh
             pw, pcap = hud.get('pw'), hud.get('pcap')
             if pw is not None and pcap and pcap > 0:
                 fr = pw / pcap
                 col = (255, 215, 100) if fr >= 0.35 else (255, 110, 110)
                 p.setPen(QColor(*col, 245))
-                p.drawText(QPointF(12, y), '电量  %s  %d%%' % (self._bar(fr), round(fr * 100)))
+                p.drawText(QPointF(12, y), t('电量  %s  %d%%') % (self._bar(fr), round(fr * 100)))
             else:
                 p.setPen(QColor(160, 170, 185, 220))
-                p.drawText(QPointF(12, y), '电量  ——')
+                p.drawText(QPointF(12, y), t('电量  ——'))
             y += lh
             hp, mhp = hud.get('hp'), hud.get('mhp')
             if hp is not None and hp >= 0 and mhp and mhp > 0:
                 fr = hp / mhp
                 p.setPen(QColor(255, 120, 120, 245))
-                p.drawText(QPointF(12, y), '生命  %s  %d%%' % (self._bar(fr), round(fr * 100)))
+                p.drawText(QPointF(12, y), t('生命  %s  %d%%') % (self._bar(fr), round(fr * 100)))
             else:
                 p.setPen(QColor(160, 170, 185, 220))
-                p.drawText(QPointF(12, y), '生命  ——')
+                p.drawText(QPointF(12, y), t('生命  ——'))
             p.end()
 
     status_hud = StatusHud()
@@ -2039,6 +2087,7 @@ def main():
     # ============================================================ 记住上次设置（v2.4）
     def collect_state():
         return {
+            'lang': LANG,
             'sw': {k: bool(cb.isChecked()) for k, cb in sw_vars.items()},
             'sl': {k: [bool(en.isChecked()), int(sl.value())] for k, (en, sl, vl, div, nd) in slider_widgets.items()},
             'bsp': {k: [bool(en.isChecked()), int(sl.value())] for k, (en, sl, vl, div, nd) in boost_sl.items()},
@@ -2240,7 +2289,7 @@ def main():
 
     def _hk_apply_clicked():
         n = apply_hotkeys()
-        tool_lbl.setText('✔ 已应用热键：成功注册 %d 个（若少于设置的数量，可能是组合键被占用）' % n)
+        tool_lbl.setText(t('✔ 已应用热键：成功注册 %d 个（若少于设置的数量，可能是组合键被占用）') % n)
 
     def _hk_def_clicked():
         for act, _lab in HK_ACTIONS:
@@ -2248,7 +2297,7 @@ def main():
             hk_edits[act].setKeySequence(QKeySequence(HK_DEFAULT.get(act, '')))
             hk_edits[act].blockSignals(False)
         n = apply_hotkeys()
-        tool_lbl.setText('✔ 已恢复默认热键（成功注册 %d 个）' % n)
+        tool_lbl.setText(t('✔ 已恢复默认热键（成功注册 %d 个）') % n)
 
     btn_hk_apply.clicked.connect(_hk_apply_clicked)
     btn_hk_def.clicked.connect(_hk_def_clicked)
@@ -2288,12 +2337,12 @@ def main():
             ok, msg = rep[0], rep[1]
             extra = rep[2] if len(rep) > 2 else None
             if ok and isinstance(extra, tuple) and len(extra) == 5 and extra[0] == 'bm':
-                nm = extra[1] or ('书签 %d' % (len(bms) + 1))
+                nm = extra[1] or (t('书签 %d') % (len(bms) + 1))
                 bms.append({'name': nm, 'x': extra[2], 'y': extra[3], 'z': extra[4]})
                 _save_json(CFG_BM, bms)
                 refresh_bm()
                 bm_name.setText('')
-                tool_lbl.setText('✔ 已记录书签「%s」 (%.0f, %.0f, %.0f)' % (nm, extra[2], extra[3], extra[4]))
+                tool_lbl.setText(t('✔ 已记录书签「%s」 (%.0f, %.0f, %.0f)') % (nm, extra[2], extra[3], extra[4]))
                 continue
             if ok and isinstance(extra, tuple) and len(extra) == 3:
                 ed_x.setText('%.1f' % extra[0])

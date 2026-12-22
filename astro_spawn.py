@@ -27,6 +27,7 @@ import time
 from ctypes import wintypes as w
 
 import astro_mem_tool as am
+from astro_i18n import t
 
 k32 = ctypes.WinDLL('kernel32', use_last_error=True)
 k32.VirtualAllocEx.restype = ctypes.c_void_p
@@ -329,7 +330,7 @@ class Spawner:
     def ensure_hooked(self, pc):
         """返回 (ok, err)。"""
         if not pc:
-            return False, '找不到 PlayerController'
+            return False, t('找不到 PlayerController')
         if self.page and self.hooked_pc == pc and self.ue.u64(pc) == self.page:
             # 更新一下目标对象/UFunction（游戏可能重建了对象）
             mb = self.page + MAILBOX_OFF
@@ -342,10 +343,10 @@ class Spawner:
         ue = self.ue
         ufunc = find_u_function(ue, pc, 'SpawnActorAndAttemptPackage')
         if not ufunc:
-            return False, '找不到 SpawnActorAndAttemptPackage 函数'
+            return False, t('找不到 SpawnActorAndAttemptPackage 函数')
         orig = ue.u64(pc)
         if not orig or orig < 0x10000:
-            return False, 'PlayerController 虚表读取失败'
+            return False, t('PlayerController 虚表读取失败')
         pe = ue.u64(orig + VTBL_PROCESS_EVENT)
         tick = ue.u64(orig + VTBL_PLAYCONTROLLER_TICK)
         base, size = module_size(self.pid) if self.pid else (0, 0)
@@ -359,10 +360,10 @@ class Spawner:
                     pe = ue.u64(orig + VTBL_PROCESS_EVENT)
                     tick = ue.u64(orig + VTBL_PLAYCONTROLLER_TICK)
                 if not (base <= pe < base + size) or not (base <= tick < base + size):
-                    return False, 'ProcessEvent / Tick 地址校验失败（游戏版本可能变了）'
+                    return False, t('ProcessEvent / Tick 地址校验失败（游戏版本可能变了）')
         else:
             if pe < 0x10000 or tick < 0x10000:
-                return False, 'ProcessEvent / Tick 地址无效'
+                return False, t('ProcessEvent / Tick 地址无效')
 
         # 分块拷贝原虚表
         vt = bytearray()
@@ -372,11 +373,11 @@ class Spawner:
                 break
             vt.extend(chunk)
         if len(vt) < VTBL_PLAYCONTROLLER_TICK + 8:
-            return False, '虚表拷贝不完整'
+            return False, t('虚表拷贝不完整')
 
         page = k32.VirtualAllocEx(self.tr.h, None, PAGE_SIZE, 0x3000, 0x40)  # COMMIT|RESERVE, RWX
         if not page:
-            return False, '游戏进程内申请内存失败 (%d)' % ctypes.get_last_error()
+            return False, t('游戏进程内申请内存失败 (%d)') % ctypes.get_last_error()
 
         stub_addr = page + STUB_OFF
         mailbox_addr = page + MAILBOX_OFF
@@ -399,12 +400,12 @@ class Spawner:
               self.tr.write(mailbox_addr, bytes(mailbox)))
         if not ok:
             k32.VirtualFreeEx(self.tr.h, page, 0, 0x8000)
-            return False, '调度代码写入失败'
+            return False, t('调度代码写入失败')
 
         # 原子替换实例虚表指针
         if not self.tr.write(pc, struct.pack('<Q', page)):
             k32.VirtualFreeEx(self.tr.h, page, 0, 0x8000)
-            return False, '虚表指针替换失败'
+            return False, t('虚表指针替换失败')
 
         self.page = page
         self.hooked_pc = pc
@@ -545,23 +546,23 @@ class Spawner:
             return False, err
         uf = self.find_ufunc(actor, 'K2_SetActorLocation')
         if not uf:
-            return False, '找不到 K2_SetActorLocation'
+            return False, t('找不到 K2_SetActorLocation')
         pb = bytearray(0x110)
         struct.pack_into('<3f', pb, 0, float(x), float(y), float(z))
         pb[12] = 0      # bSweep = false
         pb[152] = 1     # bTeleport = true
         if not self._call(actor, uf, pb):
-            return False, '游戏线程没响应'
+            return False, t('游戏线程没响应')
         rv = self.tr.read(self.page + PARAMS_OFF + 153, 1)
         if rv and rv[0]:
             return True, ''
-        return False, '引擎返回失败'
+        return False, t('引擎返回失败')
 
     # -------- 生成 --------
     def spawn(self, pc, pawn, pickup_class, item_type_class, packaged=False, count=1, near=False):
         """返回 (ok, msg)。count 1~50。near=True 时生成在脚边（贴近角色，方便按 E 拾取）。"""
         if not pickup_class:
-            return False, '物品类指针为空'
+            return False, t('物品类指针为空')
         ok, err = self.ensure_hooked(pc)
         if not ok:
             return False, err
@@ -596,7 +597,7 @@ class Spawner:
             pbuf[0x48] = 1 if packaged else 0
             pbuf[0x49] = 0
             if not self.tr.write(params_addr, bytes(pbuf)):
-                return spawned > 0, '参数写入失败'
+                return spawned > 0, t('参数写入失败')
 
             self.tr.write(mailbox_addr + 0x08, struct.pack('<Q', pc))
             self.tr.write(mailbox_addr + 0x10, struct.pack('<Q', self.spawn_ufunc))
@@ -614,10 +615,10 @@ class Spawner:
                     break
             self.tr.write(mailbox_addr, struct.pack('<i', 0))
             if not done:
-                return spawned > 0, '游戏线程没响应（可能停在菜单或暂停了）'
+                return spawned > 0, t('游戏线程没响应（可能停在菜单或暂停了）')
             spawned += 1
 
-        return True, ('已在面前生成 %d 个' % spawned) if spawned > 1 else '已在面前生成'
+        return True, (t('已在面前生成 %d 个') % spawned) if spawned > 1 else t('已在面前生成')
 
     # -------- 高层封装：按类名刷 --------
     def spawn_by_classname(self, pc, pawn, item_class, packaged=False, count=1, near=False):
@@ -625,7 +626,7 @@ class Spawner:
         cache = scan_classes(ue, [item_class])
         item_cls = cache.get(item_class, 0)
         if not item_cls:
-            return False, '找不到类 %s（可能名字不对）' % item_class
+            return False, t('找不到类 %s（可能名字不对）') % item_class
         cdo = ue.u64(item_cls + OFF_CDO)
         pickup = 0
         if cdo:
@@ -761,11 +762,11 @@ if __name__ == '__main__':
     ue = ac.connect()
     g = ac.Game(ue)
     if not g.refresh():
-        print('没进入存档'); sys.exit(1)
+        print(t('没进入存档')); sys.exit(1)
     print('pc=%x pawn=%x' % (g.pc, g.pawn))
     s = Spawner(ue)
     t0 = time.time()
     ok, msg = s.spawn_by_classname(g.pc, g.pawn, name, packaged=pkg, count=cnt)
-    print('结果:', ok, msg, '耗时 %.1fs' % (time.time() - t0))
+    print(t('结果:'), ok, msg, t('耗时 %.1fs') % (time.time() - t0))
     s.unhook()
-    print('已还原虚表')
+    print(t('已还原虚表'))

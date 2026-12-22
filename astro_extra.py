@@ -24,6 +24,7 @@ import time
 from ctypes import wintypes as w
 
 import astro_spawn as sp
+from astro_i18n import t
 
 k32 = ctypes.WinDLL('kernel32', use_last_error=True)
 k32.VirtualProtectEx.argtypes = [w.HANDLE, ctypes.c_void_p, ctypes.c_size_t, w.DWORD, ctypes.POINTER(w.DWORD)]
@@ -1175,11 +1176,11 @@ def soil_fill(ue, g):
     """土壤罐拉满：把地形工具的 TotalSedimentAvailable 填满。返回 (ok, msg)"""
     d = getattr(g, 'deform', 0)
     if not d:
-        return False, '没找到地形工具（先把地形工具拿在手上）'
+        return False, t('没找到地形工具（先把地形工具拿在手上）')
     try:
         cap = ue.f32p(d, 'TotalSedimentCapacity', 0.0)
     except Exception as e:
-        return False, '读取土壤字段失败：%s' % e
+        return False, t('读取土壤字段失败：%s') % e
     try:
         if cap <= 0.0:
             cap = 400.0
@@ -1188,8 +1189,8 @@ def soil_fill(ue, g):
         back = ue.f32p(d, 'TotalSedimentAvailable', 0.0)
         backc = ue.f32p(d, 'TotalSedimentCapacity', 0.0)
     except Exception as e:
-        return False, '写入土壤字段失败：%s' % e
-    return True, '✔ 土壤已拉满（%.0f / %.0f）' % (back, backc)
+        return False, t('写入土壤字段失败：%s') % e
+    return True, t('✔ 土壤已拉满（%.0f / %.0f）') % (back, backc)
 
 
 # ------------------------------------------------------------------ v2.6：任务系统
@@ -1239,19 +1240,19 @@ def complete_missions(ue, g, spawner, max_calls=300, time_budget=60.0):
     返回 (完成数, 说明文字)"""
     mm = ue.read_obj(g.gs, 'MissionsManager')
     if not mm:
-        return 0, '找不到任务管理器（请先进入存档）'
+        return 0, t('找不到任务管理器（请先进入存档）')
     pa = ue.prop(mm, 'ActiveMissions')
     pc = ue.prop(mm, 'CompletedMissions')
     if not pa or not pc:
-        return 0, '读取任务列表失败（游戏版本可能变了）'
+        return 0, t('读取任务列表失败（游戏版本可能变了）')
     if spawner is None:
-        return 0, '内部错误：spawner 为空'
+        return 0, t('内部错误：spawner 为空')
     ok, err = spawner.ensure_hooked(g.pc)
     if not ok:
-        return 0, '挂钩失败：%s' % err
+        return 0, t('挂钩失败：%s') % err
     uf = spawner.find_ufunc(mm, 'AuthorityCompleteMission')
     if not uf:
-        return 0, '找不到任务完成函数 AuthorityCompleteMission'
+        return 0, t('找不到任务完成函数 AuthorityCompleteMission')
     a = mm + pa['offset']
     c = mm + pc['offset']
     st0 = (ue.i32(a + 8), ue.i32(c + 8))
@@ -1303,9 +1304,9 @@ def complete_missions(ue, g, spawner, max_calls=300, time_budget=60.0):
     st1 = (ue.i32(a + 8), ue.i32(c + 8))
     dt = time.time() - t0
     if n == 0:
-        return 0, '没有可完成的任务（活跃 %d / 已完成 %d）' % st1
-    tail = '' if st1[0] == 0 else '；还剩 %d 个活跃任务（可能没激活完整 / 稍后再点一次）' % st1[0]
-    return n, '✔ 已完成 %d 个任务（活跃 %d→%d，已完成 %d→%d，用时 %.1f 秒）%s' % (
+        return 0, t('没有可完成的任务（活跃 %d / 已完成 %d）') % st1
+    tail = '' if st1[0] == 0 else t('；还剩 %d 个活跃任务（可能没激活完整 / 稍后再点一次）') % st1[0]
+    return n, t('✔ 已完成 %d 个任务（活跃 %d→%d，已完成 %d→%d，用时 %.1f 秒）%s') % (
         n, st0[0], st1[0], st0[1], st1[1], dt, tail)
 
 
@@ -1413,14 +1414,14 @@ def clear_backpack(ue, g, spawner, mode='drop'):
     返回 (处理数量, 说明文字)"""
     slots_comp, raws, _ = _backpack_parts(ue, g)
     if not slots_comp or not raws:
-        return 0, '没找到背包（请先进入存档）'
+        return 0, t('没找到背包（请先进入存档）')
     ok, err = spawner.ensure_hooked(g.pc)
     if not ok:
-        return 0, '挂钩失败：%s' % err
+        return 0, t('挂钩失败：%s') % err
     f_get = spawner.find_ufunc(slots_comp, 'GetSlotItem')
     f_rel = spawner.find_ufunc(slots_comp, 'ReleaseItem') if mode == 'drop' else spawner.find_ufunc(slots_comp, 'DestroySlotItem')
     if not f_get or not f_rel:
-        return 0, '找不到背包格子函数（游戏版本可能变了）'
+        return 0, t('找不到背包格子函数（游戏版本可能变了）')
     pb0 = spawner.page + sp.PARAMS_OFF
     n = 0
     bad = 0
@@ -1465,8 +1466,8 @@ def clear_backpack(ue, g, spawner, mode='drop'):
             else:
                 bad += 1
     if n == 0 and bad == 0:
-        return 0, '背包里没有可清出的物品（8 个资源格都是空的）'
-    tail = '（%d 个没成功）' % bad if bad else ''
+        return 0, t('背包里没有可清出的物品（8 个资源格都是空的）')
+    tail = t('（%d 个没成功）') % bad if bad else ''
     if mode == 'drop':
-        return n, '✔ 已把背包里 %d 个物品丢到脚边%s' % (n, tail)
-    return n, '✔ 已销毁背包里 %d 个物品%s' % (n, tail)
+        return n, t('✔ 已把背包里 %d 个物品丢到脚边%s') % (n, tail)
+    return n, t('✔ 已销毁背包里 %d 个物品%s') % (n, tail)

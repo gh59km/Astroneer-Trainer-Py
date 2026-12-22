@@ -18,6 +18,7 @@ import threading
 import time
 
 import astro_spawn as sp
+from astro_i18n import t
 
 # 物品类型类名 → 中文名（复用刷物品目录里的中文名，如 Graphite_C → 石墨）
 TYPE_NAME_CN = {}
@@ -33,20 +34,20 @@ CAT_COLOR = {
     'station': (255, 230, 90),   # 黄
     'beacon': (255, 105, 105),   # 红
 }
-CAT_LABEL = {'res': '资源', 'research': '研究物', 'corpse': '尸体',
-             'vehicle': '载具', 'station': '研究仓', 'beacon': '信标'}
+CAT_LABEL = {'res': t('资源'), 'research': t('研究物'), 'corpse': t('尸体'),
+             'vehicle': t('载具'), 'station': t('研究仓'), 'beacon': t('信标')}
 
 # 载具类名 → 中文名（雷达用，其他名字走 prettify）
 VEHICLE_CN = {
-    'RoverT2_C': '拖拉机', 'Rover_Large_C': '大型探测车', 'Rover_XL_C': '超大探测车',
-    'Rover_C': '探测车', 'Trailer_C': '拖车', 'VTOL_C': 'VTOL 飞行器',
-    'Shuttle_Small_C': '小型穿梭机', 'Shuttle_Large_C': '大型穿梭机', 'Shuttle_Medium_C': '中型穿梭机',
+    'RoverT2_C': t('拖拉机'), 'Rover_Large_C': t('大型探测车'), 'Rover_XL_C': t('超大探测车'),
+    'Rover_C': t('探测车'), 'Trailer_C': t('拖车'), 'VTOL_C': t('VTOL 飞行器'),
+    'Shuttle_Small_C': t('小型穿梭机'), 'Shuttle_Large_C': t('大型穿梭机'), 'Shuttle_Medium_C': t('中型穿梭机'),
 }
 # 信标类名 → 中文名
 BEACON_CN = {
-    'Beacon_Small_C': '信标', 'Beacon_Small_Item_C': '信标（便携）', 'Beacon_Home_C': '基地信标',
-    'Beacon_Shuttle_C': '穿梭机信标', 'Beacon_MissionReward_C': '任务信标', 'Beacon_Story_C': '剧情信标',
-    'Beacon_Buddy_C': '伙伴信标', 'Beacon_Corpse_C': '尸体信标',
+    'Beacon_Small_C': t('信标'), 'Beacon_Small_Item_C': t('信标（便携）'), 'Beacon_Home_C': t('基地信标'),
+    'Beacon_Shuttle_C': t('穿梭机信标'), 'Beacon_MissionReward_C': t('任务信标'), 'Beacon_Story_C': t('剧情信标'),
+    'Beacon_Buddy_C': t('伙伴信标'), 'Beacon_Corpse_C': t('尸体信标'),
 }
 
 # 已知的研究物/资源的前缀（按顺序匹配）
@@ -216,13 +217,13 @@ class RadarWorker(threading.Thread):
                 if cat == 'res':
                     label = prettify(cname)
                 elif cat == 'corpse':
-                    label = '遗失背包' if cname.startswith('Astro_Pack_') else '尸体'
+                    label = t('遗失背包') if cname.startswith('Astro_Pack_') else t('尸体')
                 elif cat == 'vehicle':
                     label = VEHICLE_CN.get(cname) or prettify(cname)
                 elif cat == 'station':
-                    label = '研究仓'
+                    label = t('研究仓')
                 elif cat == 'beacon':
-                    label = BEACON_CN.get(cname) or ('信标 ' + prettify(cname.replace('Beacon_', '')))
+                    label = BEACON_CN.get(cname) or (t('信标 ') + prettify(cname.replace('Beacon_', '')))
                 else:
                     label = prettify(cname)
                 info = (cat, label) if cat else (None, '')

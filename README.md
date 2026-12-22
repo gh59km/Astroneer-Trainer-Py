@@ -2,7 +2,7 @@
 
 一个自制的《异星探险家》(Astroneer) 单机修改器：不靠"搜屏幕数字"，而是直接读取 **Unreal Engine 4 运行时反射数据**（GNames / GWorld / 属性表）来改属性、调用游戏自己的 UFunction（刷物品、吸取、完成任务）。
 
-界面是 PyQt5 深蓝主题，6 个标签页，一键打包成单文件 exe（`PyInstaller --onefile`），双击即用。
+界面是 PyQt5 深蓝主题，6 个标签页，**中英双语（顶部下拉切换）**，一键打包成单文件 exe（`PyInstaller --onefile`），双击即用。
 
 > **适用版本**：Astroneer `1.47.12.0`（Steam / Windows x64，UE4）。仅限**单人存档 / 房主**使用，多人客户端无效。
 > **平台**：Windows 10 / 11 64 位。
@@ -75,8 +75,14 @@
 
 - 12 个动作的自定义全局热键（默认 Alt+1~9 / Alt+G / Alt+V / Alt+0）
 - 记住上次的勾选 / 滑块 / 热键 / 自动备份开关（保存到同目录 `astro_config.json`）
+- **界面语言**：窗口右上角下拉框切换「中文 / English」，写进 `astro_config.json` 的 `lang` 字段并自动重启生效
 
 ![设置页](docs/screenshot-6-settings.png)
+
+**英文界面（v2.7）**：同一个 exe，语言下拉选 English 即可（按 Esc 之外的布局完全一致，窗口在英文下略宽 60px 以容纳长文案）：
+
+![English UI - Cheats](docs/screenshot-en-1-cheats.png)
+![English UI - Tools](docs/screenshot-en-4-tools.png)
 
 > 底部还有「⚡ 一键轻松预设」（一套平衡配置）与「全部还原（关闭所有修改）」。
 
@@ -86,7 +92,7 @@
 
 ### 方式 A：直接用打包好的 exe
 
-> 下载：[Releases · gh59km/Astroneer-Trainer-Py](https://github.com/gh59km/Astroneer-Trainer-Py/releases)（附件 `AstroneerTrainer-v2.6.exe`，与 `Astroneer修改器.exe` 是同一个程序）。
+> 下载：[Releases · gh59km/Astroneer-Trainer-Py](https://github.com/gh59km/Astroneer-Trainer-Py/releases)（附件 `AstroneerTrainer-v2.7.exe`，与 `Astroneer修改器.exe` 是同一个程序）。
 
 1. 启动游戏并进入存档；
 2. 双击 `Astroneer修改器.exe`（会请求管理员权限 —— 修改器需要打开游戏进程）；
@@ -132,16 +138,17 @@ astro_extra.py     扩展功能：永久白天、关风暴、解锁图纸、无�
 astro_spawn.py     刷物品：ProcessEvent 调用 UFunction 生成物品（Tick 桩 / 虚表挂钩 + CDO 自愈）
 astro_radar.py     雷达 ESP 采样线程（只读）
 astro_reflect.py   UE4 反射解析底层（FName / UStruct 属性表遍历）
+astro_i18n.py      多语言模块（v2.7）：中→英词典 + t() 查表 + 语言保存 / 重启
 astro_mem_tool.py  早期"按数值扫描"原型（留作参考，主程序不再依赖）
 astro_tool.py      命令行小工具（查看状态 / 设置研究字节）
 astro.ico          应用图标
 docs/              使用说明.txt（历代原始记录）、界面截图
-CHANGELOG.md       更新日志（v0.1 → v2.6 全部版本整理）
+CHANGELOG.md       更新日志（v0.1 → v2.7 全部版本整理）
 build.bat          一键打包脚本
 设置字节数.bat / 一键全功能.bat   命令行快捷脚本（需要 Python）
 ```
 
-程序运行时会在**程序同目录**生成/读取：`astro_config.json`（记住设置）、`astro_favorites.json`（刷物品收藏）、`astro_bookmarks.json`（坐标书签）。
+程序运行时会在**程序同目录**生成/读取：`astro_config.json`（记住设置与界面语言 `lang`）、`astro_favorites.json`（刷物品收藏）、`astro_bookmarks.json`（坐标书签）。
 
 ---
 
@@ -167,7 +174,7 @@ build.bat          一键打包脚本
 
 ## 更新日志
 
-完整更新日志（v0.1 → v2.6，含每个版本的新增功能、修复与实测数据）请见 **[CHANGELOG.md](CHANGELOG.md)**。摘要：
+完整更新日志（v0.1 → v2.7，含每个版本的新增功能、修复与实测数据）请见 **[CHANGELOG.md](CHANGELOG.md)**。摘要：
 
 | 版本 | 主要内容 |
 |---|---|
@@ -182,6 +189,7 @@ build.bat          一键打包脚本
 | v2.4 | 设置页 / 自定义热键 / 记住设置 / 自由飞行（初版）/ 载具速度 / 回基地 / 吸取 / 土壤拉满 / 界面美化 |
 | v2.5 | 修复吸取无效（改用 `K2_SetActorLocation`）、修复自由飞行视角侧翻 |
 | v2.6 | 全向自由飞行 + 落地保护 / 回基地新落点 / 吸取筛选 / 一键完成任务 / 背包查看与清空 / HUD 高度速度 / 挂钩自愈 |
+| v2.7 | **中英双语界面**：顶部语言下拉（中文 / English）即时切换（重启生效），约 330 条界面文案与全部物品名/雷达类别名英化；英文下窗口加宽避免截断 |
 
 ---
 
