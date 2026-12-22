@@ -86,6 +86,8 @@
 
 ### 方式 A：直接用打包好的 exe
 
+> 下载：[Releases · gh59km/Astroneer-Trainer-Py](https://github.com/gh59km/Astroneer-Trainer-Py/releases)（附件 `AstroneerTrainer-v2.6.exe`，与 `Astroneer修改器.exe` 是同一个程序）。
+
 1. 启动游戏并进入存档；
 2. 双击 `Astroneer修改器.exe`（会请求管理员权限 —— 修改器需要打开游戏进程）；
 3. 窗口左上角显示「已连接（PID xxx）· 已进入存档」后即可勾选功能；
