@@ -1,0 +1,22 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+
+# --- PyInstaller ---
+build/
+dist/
+*.spec
+
+# --- 运行期生成的本机配置（含个人热键/书签，不应提交）---
+astro_config.json
+astro_favorites.json
+astro_bookmarks.json
+
+# --- 打包产物 ---
+*.exe
+
+# --- 编辑器 / 系统 ---
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
